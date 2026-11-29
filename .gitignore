@@ -19,3 +19,7 @@ __pycache__/
 
 # 비밀 설정
 .env
+
+# 로그·맥OS 파일
+*.log*
+.DS_Store
