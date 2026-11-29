@@ -17,7 +17,7 @@ function App(): React.JSX.Element {
         setIndex(0)
         setError('')
       } else {
-        setError(result.error)
+        setError(`${result.error} (기존 목록은 그대로예요)`)
       }
     } catch (e) {
       // 통신 자체가 실패한 경우 (다리 누락, 메인 오류 등)

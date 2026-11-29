@@ -37,6 +37,7 @@ body {
   background: var(--accent);
   color: #fff;
   font-size: 15px;
+  font-family: inherit; /* body 글꼴 물려받기 */
   cursor: pointer;
 }
 
