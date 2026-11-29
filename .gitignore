@@ -23,3 +23,6 @@ __pycache__/
 # 로그·맥OS 파일
 *.log*
 .DS_Store
+
+# 변환 성경 데이터
+resources/bible/
