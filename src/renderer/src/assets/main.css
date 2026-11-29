@@ -111,6 +111,28 @@ body {
   font-size: 14px;
 }
 
+/* 대기 안내 (점선, 차분한 색) */
+.preview.waiting {
+  border: 2px dashed #dce0e7;
+  color: var(--sub);
+  text-align: center;
+}
+
+/* 지금 TV 화면 카드 (빨강) */
+.preview.live-card {
+  border-color: #e5383b;
+}
+
+.preview-label.live {
+  color: #e5383b;
+}
+
+/* 다음 절 카드 (흐리게) */
+.preview.next-card {
+  border: 1px dashed #c4c9d2;
+  opacity: 0.75;
+}
+
 /* ---------- 송출 화면 ---------- */
 .output {
   height: 100vh;
