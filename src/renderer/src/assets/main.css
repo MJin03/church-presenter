@@ -40,6 +40,47 @@ body {
   cursor: pointer;
 }
 
+.verse-list {
+  display: flex;
+  gap: 8px;
+}
+
+/* 구절 버튼: 기본 파란 버튼 스타일을 덮어쓰기 */
+.app .verse{
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid #dce0e7;
+}
+
+/* 선택된 구절 버튼 */
+.app .verse.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.preview {
+  width: 480px;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview-label {
+  font-size: 12px;
+  font-weight: 780;
+  color: var(--accent);
+}
+
+.live-info {
+  color: var(--sub);
+  font-size: 14px;
+}
+
 /* ---------- 송출 화면 ---------- */
 .output {
   height: 100vh;

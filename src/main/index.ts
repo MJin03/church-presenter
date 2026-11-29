@@ -105,6 +105,11 @@ app.whenReady().then(() => {
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
 
+  // 조작 창에서 'show-slide'가 오면 → 송출 창에 'slide'로 전달
+  ipcMain.on('show-slide', (_event, slide) => {
+    outputWindow?.webContents.send('slide', slide)
+  })
+
   createWindow()
   createOutputWindow()
 
