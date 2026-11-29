@@ -1,35 +1,16 @@
-import Versions from './components/Versions'
-import electronLogo from './assets/electron.svg'
-
+// App: 조작 화면 전체를 그리는 컴포넌트 (컴포넌트 = 화면 조각을 돌려주는 함수)
 function App(): React.JSX.Element {
-  const ipcHandle = (): void => window.electron.ipcRenderer.send('ping')
+  // 버튼을 누르면 메인 프로세스에 'ping' 메시지 보내기
+  const sendPing = (): void => window.electron.ipcRenderer.send('ping')
 
+  // return 안의 HTML처럼 생긴 문법 = JSX
   return (
-    <>
-      <img alt="logo" className="logo" src={electronLogo} />
-      <div className="creator">Powered by electron-vite</div>
-      <div className="text">
-        Build an Electron app with <span className="react">React</span>
-        &nbsp;and <span className="ts">TypeScript</span>
-      </div>
-      <p className="tip">
-        Please try pressing <code>F12</code> to open the devTool
-      </p>
-      <div className="actions">
-        <div className="action">
-          <a href="https://electron-vite.org/" target="_blank" rel="noreferrer">
-            Documentation
-          </a>
-        </div>
-        <div className="action">
-          <a target="_blank" rel="noreferrer" onClick={ipcHandle}>
-            Send IPC
-          </a>
-        </div>
-      </div>
-      <Versions></Versions>
-    </>
+    <main className="app">
+      <h1>Church Presenter</h1>
+      <p>예배 송출 프로그램 개발 시작!</p>
+      <button onClick={sendPing}>메인에 신호 보내기</button>
+    </main>
   )
 }
 
-export default App
+export default App // 다른 파일(main.tsx)에서 불러다 쓸 수 있게 내보내기
