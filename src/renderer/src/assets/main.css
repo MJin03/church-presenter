@@ -16,7 +16,7 @@
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif;
   word-break: keep-all;
 }
 
@@ -190,4 +190,6 @@ body {
 
 .output-text {
   line-height: 1.5;
+  font-weight: 500; /* 기본(400)보다 살짝 두껍게: 멀리서 획이 또렷하게 */
+  letter-spacing: -0.01em; /* 글자 사이를 아주 살짝 좁혀서 단어가 한 덩어리로 보이게 */
 }
