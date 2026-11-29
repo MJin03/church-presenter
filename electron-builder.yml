@@ -1,4 +1,4 @@
-appId: com.electron.app
+appId: org.yehyangchurch.worship
 productName: app-temp
 directories:
   buildResources: build
