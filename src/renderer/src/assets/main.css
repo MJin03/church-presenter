@@ -40,19 +40,48 @@ body {
   cursor: pointer;
 }
 
-.verse-list {
+.app button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.search-row {
   display: flex;
   gap: 8px;
 }
 
-/* 구절 버튼: 기본 파란 버튼 스타일을 덮어쓰기 */
-.app .verse{
+.search-row input {
+  width: 320px;
+  padding: 10px 14px;
+  border: 1px solid #dce0e7;
+  border-radius: 8px;
+  font-size: 16px;
+  font-family: inherit;
+}
+
+.search-row input:focus {
+  outline: 2px solid var(--accent);
+}
+
+.error {
+  color: #e5383b;
+  font-size: 14px;
+}
+
+.verse-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 720px;
+  gap: 8px;
+}
+
+.app .verse {
   background: var(--panel);
   color: var(--text);
   border: 1px solid #dce0e7;
 }
 
-/* 선택된 구절 버튼 */
 .app .verse.active {
   border-color: var(--accent);
   color: var(--accent);
@@ -72,7 +101,7 @@ body {
 
 .preview-label {
   font-size: 12px;
-  font-weight: 780;
+  font-weight: 700;
   color: var(--accent);
 }
 

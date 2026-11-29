@@ -1,21 +1,34 @@
 import { useState } from 'react'
-import type { Slide } from './types'
-
-// 테스트용 구절 (개역한글)
-const SAMPLE: Slide[] = [
-  { ref: '창 1:1', text: '태초에 하나님이 천지를 창조하시니라' },
-  { ref: '창 1:2', text: '땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 신은 수면에 운행하시니라' },
-  { ref: '창 1:3', text: '하나님이 가라사대 빛이 있으라 하시매 빛이 있었고' }
-]
+import type { Slide } from '../../shared/types'
 
 function App(): React.JSX.Element {
-  // 지금 고른 구절 (미리보기)
-  const [selected, setSelected] = useState<Slide>(SAMPLE[0])
-  // 지금 TV에 나가는 구절 (아직 없으면 null)
-  const [live, setLive] = useState<Slide | null>(null)
+  const [query, setQuery] = useState('창 1:1-5') // 입력창 글자
+  const [slides, setSlides] = useState<Slide[]>([]) // 불러온 구절 목록
+  const [index, setIndex] = useState(0) // 지금 고른 구절 번호
+  const [error, setError] = useState('') // 오류 메시지
+  const [live, setLive] = useState<Slide | null>(null) // TV에 나가는 구절
 
-  // 송출 버튼: 메인에 보내고, '송출 중' 표시도 바꾸기
+  // 불러오기: 메인에게 묻고, 답이 올 때까지 기다림(await)
+  const load = async (): Promise<void> => {
+    try {
+      const result = await window.api.getVerses(query)
+      if (result.ok) {
+        setSlides(result.slides)
+        setIndex(0)
+        setError('')
+      } else {
+        setError(result.error)
+      }
+    } catch (e) {
+      // 통신 자체가 실패한 경우 (다리 누락, 메인 오류 등)
+      setError(`불러오기 실패: ${String(e)}`)
+    }
+  }
+
+  const selected = slides[index] // 고른 구절 (없으면 undefined)
+
   const send = (): void => {
+    if (!selected) return
     window.api.showSlide(selected)
     setLive(selected)
   }
@@ -24,30 +37,47 @@ function App(): React.JSX.Element {
     <main className="app">
       <h1>Church Presenter</h1>
 
-      {/* 구절 버튼 목록: SAMPLE 배열을 버튼으로 바꾸기 */}
+      {/* 입력창: Enter 또는 버튼으로 불러오기 */}
+      <div className="search-row">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') load()
+          }}
+          placeholder="예: 창 1:1-5"
+        />
+        <button onClick={load}>불러오기</button>
+      </div>
+
+      {/* 오류가 있을 때만 보여주기 */}
+      {error && <p className="error">{error}</p>}
+
       <div className="verse-list">
-        {SAMPLE.map((s) => (
+        {slides.map((s, i) => (
           <button
-            key = {s.ref}
-            className = {s.ref === selected.ref ? 'verse active' : 'verse'}
-            onClick = {() => setSelected(s)}
+            key={s.ref}
+            className={i === index ? 'verse active' : 'verse'}
+            onClick={() => setIndex(i)}
           >
             {s.ref}
           </button>
         ))}
       </div>
-      
-      {/* 미리보기: TV엔 아직 안 나감 */}
-      <div className = "preview">
-        <div className = "preview-label">미리보기</div>
-        <strong>{selected.ref}</strong>
-        <p>{selected.text}</p>
-      </div>
 
-      <button className = "send" onClick = {send}>
+      {/* 고른 구절이 있을 때만 미리보기 */}
+      {selected && (
+        <div className="preview">
+          <div className="preview-label">미리보기</div>
+          <strong>{selected.ref}</strong>
+          <p>{selected.text}</p>
+        </div>
+      )}
+
+      <button className="send" onClick={send} disabled={!selected}>
         송출 ▶
       </button>
-      <p className = "live-info">송출 중: {live ? live.ref : '없음'}</p>
+      <p className="live-info">송출 중: {live ? live.ref : '없음'}</p>
     </main>
   )
 }

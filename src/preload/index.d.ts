@@ -1,6 +1,5 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
-
-type Slide = { ref: string; text: string }
+import type { Slide, VerseResult } from '../shared/types'
 
 declare global {
   interface Window {
@@ -8,6 +7,7 @@ declare global {
     api: {
       showSlide: (slide: Slide) => void
       onSlide: (callback: (slide: Slide) => void) => () => void
+      getVerses: (query: string) => Promise<VerseResult>
     }
   }
 }

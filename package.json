@@ -1,9 +1,9 @@
 {
-  "name": "app-temp",
-  "version": "1.0.0",
-  "description": "An Electron application with React and TypeScript",
+  "name": "church-presente",
+  "version": "0.1.0",
+  "description": "예향교회 예배 송출 프로그램",
   "main": "./out/main/index.js",
-  "author": "example.com",
+  "author": "MIJIN KIM",
   "homepage": "https://electron-vite.org",
   "scripts": {
     "format": "prettier --write .",
