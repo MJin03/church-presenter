@@ -168,8 +168,9 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 0 8vw;
+  padding: 6vh 8vw; /* 위아래 여백도 줘서 화면 끝에 붙지 않게 */
   gap: 3vh;
+  overflow: hidden; /* 재는 동안 스크롤바가 생기지 않게 */
 }
 
 .output-ref {
@@ -188,6 +189,5 @@ body {
 }
 
 .output-text {
-  font-size: 6vh;
   line-height: 1.5;
 }
