@@ -5,8 +5,8 @@ declare global {
   interface Window {
     electron: ElectronAPI
     api: {
-      showSlide: (slide: Slide) => void
-      onSlide: (callback: (slide: Slide) => void) => () => void
+      showSlide: (slide: Slide | null) => void
+      onSlide: (callback: (slide: Slide | null) => void) => () => void
       getVerses: (query: string) => Promise<VerseResult>
     }
   }

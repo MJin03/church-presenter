@@ -4,12 +4,13 @@ import type { Slide, VerseResult } from '../shared/types'
 
 // 화면에 열어줄 기능들 (필요한 것만!)
 const api = {
-  // 조작 창 → 메인: "이 슬라이드 송출해줘"
-  showSlide: (slide: Slide): void => ipcRenderer.send('show-slide', slide),
+    // 조작 창 → 메인: "이 슬라이드 송출해줘" (null = 검은 화면)
+  showSlide: (slide: Slide | null): void => ipcRenderer.send('show-slide', slide),
 
   // 송출 창: "새 슬라이드 오면 알려줘" (알림 끄는 함수를 돌려줌)
-  onSlide: (callback: (slide: Slide) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, slide: Slide): void => callback(slide)
+  onSlide: (callback: (slide: Slide | null) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, slide: Slide | null): void =>
+      callback(slide)
     ipcRenderer.on('slide', listener)
     return () => ipcRenderer.removeListener('slide', listener)
   },

@@ -133,6 +133,33 @@ body {
   opacity: 0.75;
 }
 
+/* 블랙 화면 중 경고 띠 */
+.blackout-banner {
+  background: #14161b;
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.bottom-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* 블랙 버튼: 평소 검정 */
+.app .blackout-btn {
+  background: #000;
+  color: #fff;
+}
+
+/* 블랙 켜졌을 때: 빨강으로 눈에 띄게 */
+.app .blackout-btn.on {
+  background: #e5383b;
+}
+
 /* ---------- 송출 화면 ---------- */
 .output {
   height: 100vh;

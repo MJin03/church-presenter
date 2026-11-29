@@ -87,7 +87,7 @@ app.whenReady().then(() => {
   loadBible() // 성경 데이터 먼저 불러오기
 
   // 조작 창에서 'show-slide'가 오면 → 송출 창에 'slide'로 전달
-  ipcMain.on('show-slide', (_event, slide: Slide) => {
+  ipcMain.on('show-slide', (_event, slide: Slide | null) => {
     outputWindow?.webContents.send('slide', slide)
   })
 
