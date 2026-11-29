@@ -1,0 +1,21 @@
+# 설치된 라이브러리 (용량 큼, 언제든 다시 설치 가능)
+node_modules
+
+# 빌드 결과물
+dist/
+out/
+
+# 성경·찬송 원본 데이터 (저작권 → 절대 업로드 금지)
+data/private/
+*.db
+*.DBF
+*.DBT
+*.MDX
+*.NDX
+
+# Python 관련
+__pycache__/
+.venv/
+
+# 비밀 설정
+.env
