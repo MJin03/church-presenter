@@ -2,9 +2,11 @@
 :root {
   --bg: #f3f4f7;
   --panel: #ffffff;
+  --border: #dce0e7;
   --text: #14161b;
   --sub: #5e6573;
   --accent: #2f6bff;
+  --live: #e5383b;
 }
 
 * {
@@ -20,14 +22,11 @@ body {
   word-break: keep-all;
 }
 
-/* ---------- 조작 화면 ---------- */
+/* ---------- 조작 화면: 전체 배치 ---------- */
 .app {
   height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: 320px 1fr; /* 왼쪽 320px 고정, 오른쪽 나머지 전부 */
 }
 
 .app button {
@@ -37,7 +36,7 @@ body {
   background: var(--accent);
   color: #fff;
   font-size: 15px;
-  font-family: inherit; /* body 글꼴 물려받기 */
+  font-family: inherit;
   cursor: pointer;
 }
 
@@ -46,27 +45,152 @@ body {
   cursor: not-allowed;
 }
 
-.search-row {
+/* ---------- 왼쪽: 예배 순서 ---------- */
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 20px 16px;
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto; /* 순서가 많아지면 이 안에서만 스크롤 */
 }
 
-.search-row input {
-  width: 320px;
-  padding: 10px 14px;
-  border: 1px solid #dce0e7;
+.sidebar h1 {
+  font-size: 18px;
+}
+
+.sidebar h2 {
+  font-size: 15px;
+  margin-top: 8px;
+}
+
+.add-row {
+  display: flex;
+  gap: 6px;
+}
+
+.add-row input {
+  flex: 1; /* 남는 폭을 전부 차지 */
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 15px;
   font-family: inherit;
 }
 
-.search-row input:focus {
+.add-row input:focus {
   outline: 2px solid var(--accent);
 }
 
 .error {
-  color: #e5383b;
-  font-size: 14px;
+  color: var(--live);
+  font-size: 13px;
+}
+
+.order-empty {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.order-list {
+  list-style: none; /* 기본 번호 표시 없애기 (직접 그릴 거라서) */
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #f6f7f9;
+  cursor: pointer;
+}
+
+.order-item.active {
+  border: 2px solid var(--accent);
+  background: #eef3ff;
+}
+
+.order-num {
+  color: var(--sub);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.order-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.order-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.order-tag {
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.order-body small {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.order-live {
+  color: var(--live);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.order-actions {
+  display: flex;
+  gap: 2px;
+}
+
+/* 순서 항목의 작은 버튼 (기본 파란 버튼 덮어쓰기) */
+.app .order-actions button {
+  padding: 2px 6px;
+  font-size: 11px;
+  background: transparent;
+  color: var(--sub);
+}
+
+.app .order-actions button:hover {
+  background: var(--border);
+}
+
+/* ---------- 오른쪽: 송출 영역 ---------- */
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.stage-empty {
+  color: var(--sub);
+}
+
+.stage-title {
+  font-size: 22px;
 }
 
 .verse-list {
@@ -80,7 +204,7 @@ body {
 .app .verse {
   background: var(--panel);
   color: var(--text);
-  border: 1px solid #dce0e7;
+  border: 1px solid var(--border);
 }
 
 .app .verse.active {
@@ -89,8 +213,15 @@ body {
   font-weight: 700;
 }
 
+.app .verse.live {
+  border-color: var(--live);
+  color: var(--live);
+  font-weight: 700;
+}
+
 .preview {
-  width: 480px;
+  width: 520px;
+  max-width: 100%;
   background: var(--panel);
   border: 2px solid var(--accent);
   border-radius: 12px;
@@ -100,40 +231,31 @@ body {
   gap: 8px;
 }
 
+.preview.waiting {
+  border: 2px dashed var(--border);
+  color: var(--sub);
+  text-align: center;
+}
+
+.preview.live-card {
+  border-color: var(--live);
+}
+
+.preview.next-card {
+  border: 1px dashed #c4c9d2;
+  opacity: 0.75;
+}
+
 .preview-label {
   font-size: 12px;
   font-weight: 700;
   color: var(--accent);
 }
 
-.live-info {
-  color: var(--sub);
-  font-size: 14px;
-}
-
-/* 대기 안내 (점선, 차분한 색) */
-.preview.waiting {
-  border: 2px dashed #dce0e7;
-  color: var(--sub);
-  text-align: center;
-}
-
-/* 지금 TV 화면 카드 (빨강) */
-.preview.live-card {
-  border-color: #e5383b;
-}
-
 .preview-label.live {
-  color: #e5383b;
+  color: var(--live);
 }
 
-/* 다음 절 카드 (흐리게) */
-.preview.next-card {
-  border: 1px dashed #c4c9d2;
-  opacity: 0.75;
-}
-
-/* 블랙 화면 중 경고 띠 */
 .blackout-banner {
   background: #14161b;
   color: #fff;
@@ -149,15 +271,24 @@ body {
   gap: 16px;
 }
 
-/* 블랙 버튼: 평소 검정 */
 .app .blackout-btn {
   background: #000;
   color: #fff;
 }
 
-/* 블랙 켜졌을 때: 빨강으로 눈에 띄게 */
 .app .blackout-btn.on {
-  background: #e5383b;
+  background: var(--live);
+}
+
+.live-info {
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.shortcuts {
+  color: var(--sub);
+  font-size: 13px;
+  text-align: center;
 }
 
 /* ---------- 송출 화면 ---------- */
@@ -168,9 +299,9 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 6vh 8vw; /* 위아래 여백도 줘서 화면 끝에 붙지 않게 */
+  padding: 6vh 8vw;
   gap: 3vh;
-  overflow: hidden; /* 재는 동안 스크롤바가 생기지 않게 */
+  overflow: hidden;
 }
 
 .output-ref {
@@ -190,6 +321,6 @@ body {
 
 .output-text {
   line-height: 1.5;
-  font-weight: 500; /* 기본(400)보다 살짝 두껍게: 멀리서 획이 또렷하게 */
-  letter-spacing: -0.01em; /* 글자 사이를 아주 살짝 좁혀서 단어가 한 덩어리로 보이게 */
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
