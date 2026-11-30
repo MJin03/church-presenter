@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { LibraryEntry, ServiceFile, ServiceItem, Slide } from '../../shared/types'
+import type { LibraryEntry, ServiceFile, ServiceItem, Slide, SplitSlide, TextSlide } from '../../shared/types'
 import { defaultServiceName, todayISO, toDotted } from '../../shared/dates'
-import { KIND_LABEL } from './labels'
+import { pairSplit, verseTitle } from './split'
 import OrderList from './components/OrderList'
 import LibraryModal from './components/LibraryModal'
 import PageStrip from './components/PageStrip'
@@ -9,26 +9,18 @@ import ServiceBar from './components/ServiceBar'
 import ServiceBrowser from './components/ServiceBrowser'
 import SlideCanvas from './components/SlideCanvas'
 import QuickBible from './components/QuickBible'
+import SplitBuilder from './components/SplitBuilder'
 
 type Theme = 'light' | 'dark'
 
 const newId = (): string => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
-// 지난번 테마 불러오기 (localStorage = 브라우저가 기억해주는 작은 저장 공간)
 const loadTheme = (): Theme => {
   try {
     return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
   } catch {
     return 'light'
   }
-}
-
-// 구절 목록으로 순서 제목 만들기: '창 1:1' 또는 '창 1:1-5'
-function makeTitle(slides: Slide[]): string {
-  const first = slides[0].ref
-  if (slides.length === 1) return first
-  const lastVerse = slides[slides.length - 1].ref.split(':')[1]
-  return `${first}-${lastVerse}`
 }
 
 function App(): React.JSX.Element {
@@ -42,6 +34,7 @@ function App(): React.JSX.Element {
   const [saveStatus, setSaveStatus] = useState('')
   const [browserOpen, setBrowserOpen] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
+  const [splitOpen, setSplitOpen] = useState(false) // 분할 작업 화면
 
   // ---- 순서 · 송출 ----
   const [query, setQuery] = useState('')
@@ -50,20 +43,20 @@ function App(): React.JSX.Element {
   const [index, setIndex] = useState(0)
   const [started, setStarted] = useState(false)
   const [error, setError] = useState('')
-  const [live, setLive] = useState<Slide | null>(null) // 지금 TV 화면
-  const [liveItemId, setLiveItemId] = useState<string | null>(null) // TV에 나가는 항목
-  const [liveIndex, setLiveIndex] = useState(0) // 그 항목에서 몇 번째 장
+  const [live, setLive] = useState<Slide | null>(null)
+  const [liveItemId, setLiveItemId] = useState<string | null>(null)
+  const [liveIndex, setLiveIndex] = useState(0)
   const [blackout, setBlackout] = useState(false)
   const [jump, setJump] = useState('')
   const jumpTimer = useRef<number | null>(null)
 
   const activeItem = items.find((it) => it.id === activeId)
+  const liveItem = items.find((it) => it.id === liveItemId)
   const slides = activeItem ? activeItem.slides : []
   const modalOpen = browserOpen || libraryOpen
 
-  // 테마가 바뀌면 화면 전체에 적용 + 기억
   useEffect(() => {
-    document.documentElement.dataset.theme = theme // <html data-theme="dark">
+    document.documentElement.dataset.theme = theme
     try {
       localStorage.setItem('theme', theme)
     } catch {
@@ -148,7 +141,7 @@ function App(): React.JSX.Element {
     setActiveId(id)
     clearJump()
     if (id === liveItemId && live) {
-      setIndex(liveIndex) // 송출 중인 항목으로 돌아오면 보던 위치 그대로
+      setIndex(liveIndex)
       setStarted(true)
     } else {
       setIndex(0)
@@ -164,15 +157,35 @@ function App(): React.JSX.Element {
     clearJump()
   }
 
+  // 성경 본문 추가: '창 1:1-5' 하나, 또는 '창 19:24 / 마 10:15' 분할 (빠른 방법)
   const addBible = async (): Promise<void> => {
-    if (!query.trim()) return
+    const parts = query
+      .split('/')
+      .map((p) => p.trim())
+      .filter(Boolean)
+    if (parts.length === 0) return
+    if (parts.length > 2) {
+      setError('분할은 두 구절까지만 돼요 (예: 창 19:24 / 마 10:15)')
+      return
+    }
+
     try {
-      const result = await window.api.getVerses(query)
-      if (!result.ok) {
-        setError(result.error)
-        return
+      const results = await Promise.all(parts.map((p) => window.api.getVerses(p)))
+      const lists: TextSlide[][] = []
+      for (const result of results) {
+        if (!result.ok) {
+          setError(result.error)
+          return
+        }
+        lists.push(result.slides)
       }
-      appendItem({ id: newId(), kind: 'bible', title: makeTitle(result.slides), slides: result.slides })
+
+      if (lists.length === 1) {
+        appendItem({ id: newId(), kind: 'bible', title: verseTitle(lists[0]), slides: lists[0] })
+      } else {
+        const title = `${verseTitle(lists[0])} / ${verseTitle(lists[1])}`
+        appendItem({ id: newId(), kind: 'bible', title, slides: pairSplit(lists[0], lists[1]) })
+      }
       setQuery('')
       setError('')
       ;(document.activeElement as HTMLElement | null)?.blur()
@@ -181,7 +194,7 @@ function App(): React.JSX.Element {
     }
   }
 
-    const addLibrary = (entry: LibraryEntry): void => {
+  const addLibrary = (entry: LibraryEntry): void => {
     const pages = Array.from({ length: entry.pageCount }, (_, i): Slide => {
       const verse = entry.verses?.[i]
       return {
@@ -192,8 +205,6 @@ function App(): React.JSX.Element {
       }
     })
 
-    // 예배 순서 제목: 번호가 있는 자료(성경책 찬송가·교독문)는 번호를 앞에
-    // 제목이 숫자뿐이면 '23번', 아니면 '529장 온유한 주님의 음성'
     const unit = entry.category === 'reading' ? '번' : '장'
     const numbered = entry.number !== undefined && (entry.source === 'book' || entry.category === 'reading')
     let title = entry.title
@@ -231,7 +242,6 @@ function App(): React.JSX.Element {
 
   // ---------- 송출 ----------
 
-  // 어떤 항목의 i번째 장을 TV로 (항목을 직접 받아서, 방금 추가한 항목도 바로 송출 가능)
   const showFrom = (item: ServiceItem, i: number): void => {
     const slide = item.slides[i]
     if (!slide) return
@@ -281,7 +291,6 @@ function App(): React.JSX.Element {
     }
   }
 
-  // 빠른 성경: 그 장을 예배 순서에 넣고(이미 있으면 재사용) 고른 절을 바로 TV로
   const quickShow = async (abbr: string, chapter: number, verse: number): Promise<void> => {
     const title = `${abbr} ${chapter}장`
     let item = items.find((it) => it.kind === 'bible' && it.title === title)
@@ -298,13 +307,25 @@ function App(): React.JSX.Element {
     showFrom(item, verse - 1)
   }
 
+  // 분할 작업 화면 완료: 예배 순서에 넣고, 원하면 바로 송출 → 원래 화면으로 복귀
+  const finishSplit = (title: string, splitSlides: SplitSlide[], goLive: boolean): void => {
+    const item: ServiceItem = { id: newId(), kind: 'bible', title, slides: splitSlides }
+    setSplitOpen(false)
+    if (goLive) {
+      setItems((prev) => [...prev, item])
+      showFrom(item, 0)
+    } else {
+      appendItem(item)
+    }
+  }
+
   // ---------- 키보드 ----------
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (modalOpen) return
       const tag = (e.target as HTMLElement).tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
 
       if (e.code === 'KeyB') {
         e.preventDefault()
@@ -350,8 +371,15 @@ function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [modalOpen, slides, index, jump, next, prev, show, pressDigit, toggleBlackout, selectSibling])
 
-  // 가운데 미리보기 = 다음에 나갈 화면 (시작 전이면 첫 장)
+  // 다음에 나갈 화면 (시작 전이면 첫 장)
   const upcoming = started ? slides[index + 1] : slides[index]
+
+  // 오른쪽 '다음' 칸의 상태 글자
+  let nextInfo = ''
+  if (activeItem) {
+    if (!started) nextInfo = '대기 · Space로 시작'
+    else nextInfo = upcoming ? `${index + 2} / ${slides.length}` : '마지막'
+  }
 
   return (
     <div className="app">
@@ -398,9 +426,14 @@ function App(): React.JSX.Element {
         </div>
         {error && <p className="error">{error}</p>}
 
-        <button className="open-library" onClick={() => setLibraryOpen(true)}>
-          자료실 · 찬송가 · 교독문 · 사도신경 · 주기도문
-        </button>
+        <div className="tool-row">
+          <button className="open-library" onClick={() => setLibraryOpen(true)}>
+            자료실
+          </button>
+          <button className="open-split" onClick={() => setSplitOpen(true)}>
+            분할 화면
+          </button>
+        </div>
 
         <OrderList
           items={items}
@@ -414,56 +447,61 @@ function App(): React.JSX.Element {
         <p className="panel-hint">드래그로 순서 변경 · ↑↓ 항목 이동</p>
       </aside>
 
-      {/* ========== 가운데: 다음 화면 미리보기 ========== */}
-      <section className="center panel">
-        {activeItem ? (
+      {/* ========== 가운데: 지금 TV 화면 (또는 분할 작업 화면) ========== */}
+      <section className={splitOpen ? 'center panel' : 'center panel live-view'}>
+        {splitOpen ? (
+          <SplitBuilder items={items} onCancel={() => setSplitOpen(false)} onDone={finishSplit} />
+        ) : (
           <>
             <div className="center-head">
-              <span className={`order-tag ${activeItem.kind}`}>{KIND_LABEL[activeItem.kind]}</span>
-              <h2>{activeItem.title}</h2>
-              <span className="center-count">
-                {started ? `${index + 1} / ${slides.length}` : `대기 중 · ${slides.length}장`}
-              </span>
-              <span className="center-badge">다음 화면 미리보기 · TV에 안 보임</span>
+              <span className="live-pill">● 송출 중</span>
+              <h2>{blackout ? '블랙 화면' : (liveItem?.title ?? (live ? live.ref : 'TV 화면'))}</h2>
+              {liveItem && !blackout && (
+                <span className="center-count">
+                  {liveIndex + 1} / {liveItem.slides.length}
+                </span>
+              )}
+              <span className="live-ref">{!blackout && live ? live.ref : ''}</span>
             </div>
 
             <div className="center-canvas">
-              {upcoming ? (
-                <SlideCanvas slide={upcoming} />
-              ) : (
-                <div className="canvas canvas-end">마지막 장이에요</div>
-              )}
+              <SlideCanvas
+                slide={blackout ? null : live}
+                overlay={blackout ? '블랙 화면 중' : !live ? '아직 송출 전이에요' : undefined}
+              />
             </div>
 
             <div className="center-nav">
-              <button className="ghost" onClick={prev}>
+              <button className="ghost" onClick={prev} disabled={!activeItem}>
                 ◀ 이전 <kbd>←</kbd>
               </button>
-              <button onClick={next}>
+              <button onClick={next} disabled={!activeItem}>
                 {started ? '다음 ▶' : '시작 ▶'} <kbd>Space</kbd>
               </button>
+              <button className={blackout ? 'blackout-btn on' : 'blackout-btn'} onClick={toggleBlackout}>
+                {blackout ? '블랙 해제' : '블랙'} <kbd>B</kbd>
+              </button>
               {jump && <span className="jump-box">{jump}번으로 이동…</span>}
-              <span className="center-help">숫자 = 바로 이동 · Enter = 지금 장 다시 · B = 블랙</span>
+              <span className="center-help">숫자 = 바로 이동 · Enter = 지금 장 다시</span>
             </div>
           </>
-        ) : (
-          <p className="empty">왼쪽에서 본문을 추가하거나, 오른쪽 빠른 성경·자료실에서 고르세요</p>
         )}
       </section>
 
-      {/* ========== 오른쪽: TV 화면 + 빠른 성경 ========== */}
+      {/* ========== 오른쪽: 다음 화면 + 빠른 성경 ========== */}
       <aside className="right panel">
-        <div className="live-head">
-          <span className="live-pill">● 송출</span>
-          <strong>TV 화면</strong>
-          <span className="live-ref">{blackout ? '블랙' : (live?.ref ?? '없음')}</span>
+        <div className="next-head">
+          <span className="next-pill">다음</span>
+          <strong>{activeItem?.title ?? '고른 항목 없음'}</strong>
+          <span className="live-ref">{nextInfo}</span>
         </div>
 
-        <SlideCanvas slide={blackout ? null : live} overlay={blackout ? '블랙 화면 중' : undefined} />
-
-        <button className={blackout ? 'blackout-btn on' : 'blackout-btn'} onClick={toggleBlackout}>
-          {blackout ? '블랙 해제' : '블랙 화면'} <kbd>B</kbd>
-        </button>
+        <div className="next-canvas">
+          <SlideCanvas
+            slide={upcoming}
+            overlay={!activeItem ? '예배 순서에서 고르세요' : !upcoming ? '마지막 장이에요' : undefined}
+          />
+        </div>
 
         <QuickBible liveRef={live?.kind === 'text' ? live.ref : null} onPick={quickShow} />
       </aside>

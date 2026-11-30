@@ -1,12 +1,32 @@
 import { useEffect, useRef } from 'react'
-import type { ServiceItem } from '../../../shared/types'
+import type { ServiceItem, Slide } from '../../../shared/types'
 import { KIND_LABEL } from '../labels'
 
 type Props = {
-  item: ServiceItem // 지금 선택한 순서 항목
-  index: number // 그 안에서 지금 위치
-  started: boolean // 송출을 시작했는지
-  onSelect: (i: number) => void // 썸네일 클릭 시 (바로 송출)
+  item: ServiceItem
+  index: number
+  started: boolean
+  onSelect: (i: number) => void
+}
+
+// 썸네일 안쪽: 종류마다 다르게
+function ThumbMedia({ slide }: { slide: Slide }): React.JSX.Element {
+  if (slide.kind === 'image') return <img src={slide.src} alt="" loading="lazy" />
+  if (slide.kind === 'split') {
+    return (
+      <div className="thumb-text thumb-split">
+        <strong>{slide.left.ref}</strong>
+        <strong>{slide.right.ref}</strong>
+        <span>분할 화면</span>
+      </div>
+    )
+  }
+  return (
+    <div className="thumb-text">
+      <strong>{slide.ref}</strong>
+      <span>{slide.text}</span>
+    </div>
+  )
 }
 
 function PageStrip({ item, index, started, onSelect }: Props): React.JSX.Element {
@@ -35,24 +55,17 @@ function PageStrip({ item, index, started, onSelect }: Props): React.JSX.Element
 
       <div className="strip-list" ref={listRef}>
         {item.slides.map((s, i) => {
-          const isCurrent = started && i === index // 지금 TV에 나가는 장
-          const isNext = started ? i === index + 1 : i === index // 다음에 나갈 장
+          const isCurrent = started && i === index
+          const isNext = started ? i === index + 1 : i === index
           let className = 'thumb'
           if (isCurrent) className += ' current'
           if (isNext) className += ' next'
           if (i === index) className += ' focus'
 
           return (
-            <button key={s.ref} className={className} onClick={() => onSelect(i)}>
+            <button key={i} className={className} onClick={() => onSelect(i)}>
               <div className="thumb-media">
-                {s.kind === 'image' ? (
-                  <img src={s.src} alt="" loading="lazy" />
-                ) : (
-                  <div className="thumb-text">
-                    <strong>{s.ref}</strong>
-                    <span>{s.text}</span>
-                  </div>
-                )}
+                <ThumbMedia slide={s} />
               </div>
               <div className="thumb-foot">
                 <span>{i + 1}</span>

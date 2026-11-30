@@ -8,12 +8,12 @@ type Props = {
   liveItemId: string | null
   onSelect: (id: string) => void
   onRemove: (id: string) => void
-  onReorder: (id: string, toIndex: number) => void // 끌어서 놓은 자리로 옮기기
+  onReorder: (id: string, toIndex: number) => void
 }
 
 function OrderList({ items, activeId, liveItemId, onSelect, onRemove, onReorder }: Props): React.JSX.Element {
-  const [dragId, setDragId] = useState<string | null>(null) // 끌고 있는 항목
-  const [dropIndex, setDropIndex] = useState<number | null>(null) // 놓일 자리 (0 ~ items.length)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dropIndex, setDropIndex] = useState<number | null>(null)
 
   const resetDrag = (): void => {
     setDragId(null)
@@ -34,6 +34,7 @@ function OrderList({ items, activeId, liveItemId, onSelect, onRemove, onReorder 
         if (dropIndex === i) className += ' drop-before'
         if (dropIndex === items.length && i === items.length - 1) className += ' drop-after'
         const unit = item.kind === 'bible' ? '절' : '장'
+        const isSplit = item.slides[0]?.kind === 'split'
 
         return (
           <li
@@ -47,7 +48,7 @@ function OrderList({ items, activeId, liveItemId, onSelect, onRemove, onReorder 
               e.dataTransfer.setData('text/plain', item.id)
             }}
             onDragOver={(e) => {
-              e.preventDefault() // 이게 있어야 '여기 놓을 수 있다'로 인정돼요
+              e.preventDefault()
               const rect = e.currentTarget.getBoundingClientRect()
               const after = e.clientY > rect.top + rect.height / 2
               setDropIndex(after ? i + 1 : i)
@@ -66,7 +67,7 @@ function OrderList({ items, activeId, liveItemId, onSelect, onRemove, onReorder 
 
             <div className="order-body">
               <div className="order-title">
-                <span className={`order-tag ${item.kind}`}>{KIND_LABEL[item.kind]}</span>
+                <span className={`order-tag ${item.kind}`}>{isSplit ? '분할' : KIND_LABEL[item.kind]}</span>
                 <strong>{item.title}</strong>
               </div>
               <small>

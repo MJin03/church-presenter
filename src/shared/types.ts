@@ -15,7 +15,15 @@ export type ImageSlide = {
   label?: string // 작은 표시 (예: '1절')
 }
 
-export type Slide = TextSlide | ImageSlide
+// 분할 슬라이드 (구절 두 개를 좌우로)
+export type SplitSlide = {
+  kind: 'split'
+  ref: string // 표시용 이름 (예: '창 19:24 / 마 10:15')
+  left: TextSlide // 왼쪽 구절
+  right: TextSlide // 오른쪽 구절
+}
+
+export type Slide = TextSlide | ImageSlide | SplitSlide
 
 // 구절 불러오기 결과
 export type VerseResult = { ok: true; slides: TextSlide[] } | { ok: false; error: string }
