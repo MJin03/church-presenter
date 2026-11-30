@@ -585,3 +585,215 @@ body {
   height: 100%;
   object-fit: contain; /* 4:3 이미지면 양옆을 검게 두고 가운데 */
 }
+
+/* ---------- 예배 정보 · 저장 버튼 ---------- */
+.service-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.service-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.service-date,
+.service-name {
+  font-family: inherit;
+  padding: 4px 8px;
+  border: 1px solid transparent; /* 평소엔 글자처럼 보이게 */
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+}
+
+.service-date {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.service-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.service-date:hover,
+.service-name:hover {
+  border-color: var(--border);
+}
+
+.service-date:focus,
+.service-name:focus {
+  outline: 2px solid var(--accent);
+  background: var(--panel);
+}
+
+.service-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.app .service-actions button {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 12px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.app .service-actions button:hover {
+  background: #f6f7f9;
+}
+
+.service-status {
+  font-size: 12px;
+  color: var(--sub);
+}
+
+/* ---------- 불러오기 창 (모달) ---------- */
+.modal-backdrop {
+  position: fixed; /* 화면에 고정 */
+  inset: 0; /* 위·아래·왼쪽·오른쪽 끝까지 = 화면 전체 */
+  background: rgba(0, 0, 0, 0.4); /* 반투명 검정 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100; /* 다른 것들보다 위에 */
+}
+
+.modal {
+  width: 440px;
+  max-height: 80vh;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-header h2 {
+  font-size: 17px;
+}
+
+.app .modal-close {
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--sub);
+}
+
+.modal-empty {
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.service-tree {
+  overflow-y: auto; /* 많아지면 창 안에서 스크롤 */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tree-month {
+  margin-left: 12px;
+  margin-bottom: 8px;
+}
+
+.tree-month ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.service-date-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.service-weekday {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+/* 연도·월 토글 버튼 */
+.app .tree-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.app .tree-toggle:hover {
+  background: #f6f7f9;
+}
+
+.app .tree-toggle.year {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.app .tree-toggle.month {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tree-toggle small {
+  margin-left: auto;
+  color: var(--sub);
+  font-weight: 400;
+}
+
+.tree-arrow {
+  width: 14px;
+  color: var(--sub);
+}
+
+.tree-month ul {
+  margin: 4px 0 8px 20px;
+}
+
+.app .tree-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #f6f7f9;
+  color: var(--text);
+  text-align: left;
+}
+
+.app .tree-item:hover {
+  background: #eef3ff;
+}
+
+.tree-date {
+  font-weight: 700;
+}
+
+.tree-name {
+  flex: 1;
+  color: var(--sub);
+}
+
+.tree-item small {
+  color: var(--sub);
+}

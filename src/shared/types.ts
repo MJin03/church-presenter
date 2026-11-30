@@ -45,3 +45,19 @@ export type ImportResult = {
 
 // 가져오기 진행 상황
 export type ImportProgress = { done: number; total: number; title: string }
+
+// 예배 순서 파일 (저장/불러오기 형식)
+export type ServiceFile = {
+    version: 1 // 파일 형식 버전
+    name: string // 예배 이름 (Ex. 주일 예배)
+    date: string // 예배 날짜 'YYYY-MM-DD'
+    items: ServiceItem[]
+    savedAt?: string // 저장한 시각
+}
+
+// 불러오기 목록용 요약
+export type ServiceSummary = { date: string; name: string; count: number }
+// month: '01' ~ '12'
+export type ServiceMonth = { month: string; services: ServiceSummary[] }
+// year: '2026'
+export type ServiceYear = { year: string; months: ServiceMonth[] }

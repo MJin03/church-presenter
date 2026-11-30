@@ -1,39 +1,46 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import type { ImportProgress, ImportResult, LibraryCategory, LibraryEntry, Slide, VerseResult } from '../shared/types'
+import type {
+  ImportProgress,
+  ImportResult,
+  LibraryCategory,
+  LibraryEntry,
+  ServiceFile,
+  ServiceYear,
+  Slide,
+  VerseResult
+} from '../shared/types'
 
-// 화면에 열어줄 기능들 (필요한 것만!)
 const api = {
-    // 조작 창 → 메인: "이 슬라이드 송출해줘" (null = 검은 화면)
+  // ---- 송출 ----
   showSlide: (slide: Slide | null): void => ipcRenderer.send('show-slide', slide),
-
-  // 송출 창: "새 슬라이드 오면 알려줘" (알림 끄는 함수를 돌려줌)
   onSlide: (callback: (slide: Slide | null) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, slide: Slide | null): void =>
-      callback(slide)
+    const listener = (_event: Electron.IpcRendererEvent, slide: Slide | null): void => callback(slide)
     ipcRenderer.on('slide', listener)
     return () => ipcRenderer.removeListener('slide', listener)
   },
 
-  // 조작 창: "이 구절들 줘" → 결과를 나중에 받음(Promise)
+  // ---- 성경 ----
   getVerses: (query: string): Promise<VerseResult> => ipcRenderer.invoke('get-verses', query),
 
-  // 자료실 목록 받기
+  // ---- 자료실 ----
   listLibrary: (): Promise<LibraryEntry[]> => ipcRenderer.invoke('library-list'),
-
-  // PPT 가져오기 시작 (끝나면 결과)
-  importLibrary: (category: LibraryCategory): Promise<ImportResult> => 
+  importLibrary: (category: LibraryCategory): Promise<ImportResult> =>
     ipcRenderer.invoke('library-import', category),
-
-  // 가져오기 진행 상황 듣기
   onImportProgress: (callback: (p: ImportProgress) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, p: ImportProgress): void => callback(p)
     ipcRenderer.on('import-progress', listener)
     return () => ipcRenderer.removeListener('import-progress', listener)
-  }
+  },
+
+  // ---- 예배 순서 저장 ----
+  autosaveService: (data: ServiceFile): void => ipcRenderer.send('service-autosave', data),
+  loadAutosave: (): Promise<ServiceFile | null> => ipcRenderer.invoke('service-load-autosave'),
+  saveService: (data: ServiceFile): Promise<string | null> => ipcRenderer.invoke('service-save', data),
+  listServices: (): Promise<ServiceYear[]> => ipcRenderer.invoke('service-list'),
+  loadService: (date: string): Promise<ServiceFile> => ipcRenderer.invoke('service-load', date)
 }
 
-// 화면(window)에 electron, api 두 개를 공개
 if (process.contextIsolated) {
   try {
     contextBridge.exposeInMainWorld('electron', electronAPI)

@@ -4,6 +4,8 @@ import type {
   ImportResult,
   LibraryCategory,
   LibraryEntry,
+  ServiceFile,
+  ServiceYear,
   Slide,
   VerseResult
 } from '../shared/types'
@@ -18,6 +20,11 @@ declare global {
       listLibrary: () => Promise<LibraryEntry[]>
       importLibrary: (category: LibraryCategory) => Promise<ImportResult>
       onImportProgress: (callback: (p: ImportProgress) => void) => () => void
+      autosaveService: (data: ServiceFile) => void
+      loadAutosave: () => Promise<ServiceFile | null>
+      saveService: (data: ServiceFile) => Promise<string | null>
+      listServices: () => Promise<ServiceYear[]>
+      loadService: (date: string) => Promise<ServiceFile>
     }
   }
 }
