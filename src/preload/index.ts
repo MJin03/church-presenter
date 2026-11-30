@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import type { Slide, VerseResult } from '../shared/types'
+import type { ImportProgress, ImportResult, LibraryCategory, LibraryEntry, Slide, VerseResult } from '../shared/types'
 
 // 화면에 열어줄 기능들 (필요한 것만!)
 const api = {
@@ -16,7 +16,21 @@ const api = {
   },
 
   // 조작 창: "이 구절들 줘" → 결과를 나중에 받음(Promise)
-  getVerses: (query: string): Promise<VerseResult> => ipcRenderer.invoke('get-verses', query)
+  getVerses: (query: string): Promise<VerseResult> => ipcRenderer.invoke('get-verses', query),
+
+  // 자료실 목록 받기
+  listLibrary: (): Promise<LibraryEntry[]> => ipcRenderer.invoke('library-list'),
+
+  // PPT 가져오기 시작 (끝나면 결과)
+  importLibrary: (category: LibraryCategory): Promise<ImportResult> => 
+    ipcRenderer.invoke('library-import', category),
+
+  // 가져오기 진행 상황 듣기
+  onImportProgress: (callback: (p: ImportProgress) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, p: ImportProgress): void => callback(p)
+    ipcRenderer.on('import-progress', listener)
+    return () => ipcRenderer.removeListener('import-progress', listener)
+  }
 }
 
 // 화면(window)에 electron, api 두 개를 공개

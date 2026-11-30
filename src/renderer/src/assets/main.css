@@ -324,3 +324,78 @@ body {
   font-weight: 500;
   letter-spacing: -0.01em;
 }
+
+/* ---------- 자료실 ---------- */
+.library {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.library-count,
+.library-progress,
+.library-message {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.library-progress {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.library-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.app .library-buttons button {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.library-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.library-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lib-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis; /* 제목이 길면 … 으로 줄이기 */
+  white-space: nowrap;
+}
+
+.library-list small {
+  color: var(--sub);
+}
+
+.lib-tag {
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.lib-tag.hymn {
+  background: #d97706; /* 디자인에서 정한 찬송 색 */
+}
+
+.lib-tag.reading {
+  background: #0ea5a4; /* 디자인에서 정한 교독문 색 */
+}

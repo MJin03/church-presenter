@@ -1,9 +1,11 @@
-import { app, shell, BrowserWindow, ipcMain, screen } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, screen, dialog } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { loadBible, getVerses } from './bible'
-import type { Slide } from '../shared/types'
+import { loadLibrary, listLibrary, importFiles } from './library'
+import type { LibraryCategory, Slide } from '../shared/types'
+
 
 // 창에 React 화면을 불러오는 함수
 // hash: 주소 끝에 붙일 표시 ('' = 조작 화면, 'output' = 송출 화면)
@@ -84,8 +86,31 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  loadBible() // 성경 데이터 먼저 불러오기
+  // 성경 데이터 먼저 불러오기
+  loadBible()
 
+  // 자료실 목록 불러오기
+  loadLibrary()
+
+  // 자료실 목록 주기
+  ipcMain.handle('library-list', () => listLibrary())
+
+  // PPT 가져오기: 파일 선택 창 → 변환 → 결과 돌려주기
+  ipcMain.handle('library-import', async (event, category: LibraryCategory) => {
+    const pick = await dialog.showOpenDialog({
+      title: category === 'hymn' ? '찬송 PPT 선택' : '교독문 PPT 선택',
+      // 파일 여러개 선택 가능
+      properties: ['openFile', 'multiSelections'], 
+      filters: [{ name: 'PowerPoint', extensions: ['ppt', 'pptx'] }]
+    })
+    if (pick.canceled) return { imported: [], failed: [] }
+
+    return importFiles(pick.filePaths, category, (done, total, title) => {
+      // 진행 상황 알리기
+      event.sender.send('import-progress', { done, total, title })
+    })
+  })
+  
   // 조작 창에서 'show-slide'가 오면 → 송출 창에 'slide'로 전달
   ipcMain.on('show-slide', (_event, slide: Slide | null) => {
     outputWindow?.webContents.send('slide', slide)

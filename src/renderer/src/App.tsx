@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ServiceItem, Slide } from '../../shared/types'
 import OrderList from './components/OrderList'
+import LibraryPanel from './components/LibraryPanel'
 
 // 구절 목록으로 순서 제목 만들기: '창 1:1' 또는 '창 1:1-5'
 function makeTitle(slides: Slide[]): string {
@@ -187,6 +188,7 @@ function App(): React.JSX.Element {
           onRemove={removeItem}
           onMove={moveItem}
         />
+        <LibraryPanel />
       </aside>
 
       {/* ---------- 오른쪽: 송출 영역 ---------- */}
