@@ -1,5 +1,6 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 import type {
+  BibleBookInfo,
   ImportProgress,
   ImportResult,
   LibraryCategory,
@@ -19,6 +20,7 @@ declare global {
       onSlide: (callback: (slide: Slide | null) => void) => () => void
       // 성경
       getVerses: (query: string) => Promise<VerseResult>
+      getBibleStructure: () => Promise<BibleBookInfo[]>
       // 자료실
       listLibrary: () => Promise<LibraryEntry[]>
       removeLibrary: (id: string) => Promise<void>

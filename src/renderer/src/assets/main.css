@@ -1,7 +1,8 @@
 /* =========================================================
-   테마 색상
+   테마 색상 (라이트 기본 + 다크)
    ========================================================= */
 :root {
+  color-scheme: light;
   --bg: #f3f4f7;
   --panel: #ffffff;
   --panel2: #f6f7f9;
@@ -12,6 +13,26 @@
   --accent-soft: #eef3ff;
   --live: #e5383b;
   --live-soft: #fdecec;
+  --warm: #b45309;
+  --warm-soft: #fff7ed;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e1014;
+  --panel: #161920;
+  --panel2: #1e222b;
+  --border: #2a2f3b;
+  --text: #e8eaed;
+  --sub: #9aa0ab;
+  --accent: #4c8dff;
+  --accent-soft: rgba(76, 141, 255, 0.16);
+  --live: #ff4d4f;
+  --live-soft: rgba(255, 77, 79, 0.14);
+  --warm: #f59e0b;
+  --warm-soft: rgba(245, 158, 11, 0.12);
+  --shadow: none;
 }
 
 * {
@@ -27,22 +48,84 @@ body {
   word-break: keep-all;
 }
 
+input {
+  font-family: inherit;
+  color: var(--text);
+  background: var(--panel);
+}
+
+kbd {
+  font-family: inherit;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(127, 127, 127, 0.2);
+}
+
 /* =========================================================
-   전체 배치 + 기본 버튼
+   전체 배치: 위 / 왼쪽·가운데·오른쪽 / 아래
    ========================================================= */
 .app {
   height: 100vh;
+  padding: 12px;
+  gap: 12px;
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: 300px minmax(0, 1fr) 360px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'top top top'
+    'left center right'
+    'left strip strip';
 }
 
+.topbar {
+  grid-area: top;
+}
+.left {
+  grid-area: left;
+}
+.center {
+  grid-area: center;
+}
+.right {
+  grid-area: right;
+}
+.page-strip {
+  grid-area: strip;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  min-height: 0;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-head h2 {
+  font-size: 16px;
+}
+
+.panel-count,
+.panel-hint {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+/* ---- 버튼 공통 ---- */
 .app button {
   padding: 10px 18px;
   border: none;
   border-radius: 8px;
   background: var(--accent);
   color: #fff;
-  font-size: 15px;
+  font-size: 14px;
   font-family: inherit;
   cursor: pointer;
 }
@@ -52,73 +135,58 @@ body {
   cursor: not-allowed;
 }
 
-/* =========================================================
-   왼쪽 사이드바
-   ========================================================= */
-.sidebar {
+.app button.ghost {
   background: var(--panel);
-  border-right: 1px solid var(--border);
-  padding: 20px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-  min-height: 0;
+  color: var(--text);
+  border: 1px solid var(--border);
 }
 
-.sidebar h1 {
-  font-size: 18px;
+.app button.ghost:hover {
+  background: var(--panel2);
 }
 
-.sidebar h2 {
-  font-size: 15px;
-  margin-top: 8px;
-}
-
-/* ---- 예배 정보 · 저장 ---- */
-.service-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.service-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.service-date-row {
+/* =========================================================
+   위쪽 바
+   ========================================================= */
+.topbar {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 16px;
+  padding: 10px 16px;
 }
 
+.brand {
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.service-bar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.service-date,
+.service-name {
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.service-date,
 .service-weekday {
   font-size: 13px;
   color: var(--sub);
 }
 
-.service-date,
 .service-name {
-  font-family: inherit;
-  padding: 4px 8px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-}
-
-.service-date {
-  font-size: 13px;
-  color: var(--sub);
-}
-
-.service-name {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
+  width: 180px;
 }
 
 .service-date:hover,
@@ -138,24 +206,51 @@ body {
 }
 
 .app .service-actions button {
-  flex: 1;
-  padding: 6px 8px;
-  font-size: 12px;
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-
-.app .service-actions button:hover {
-  background: var(--panel2);
+  padding: 7px 12px;
+  font-size: 13px;
 }
 
 .service-status {
   font-size: 12px;
   color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* ---- 성경 본문 추가 ---- */
+.theme-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--panel2);
+}
+
+.app .theme-toggle button {
+  padding: 6px 12px;
+  font-size: 13px;
+  background: transparent;
+  color: var(--sub);
+}
+
+.app .theme-toggle button.active {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
+
+/* =========================================================
+   왼쪽: 예배 순서
+   ========================================================= */
+.left {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
 .add-row {
   display: flex;
   gap: 6px;
@@ -164,15 +259,18 @@ body {
 .add-row input {
   flex: 1;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 15px;
-  font-family: inherit;
+  font-size: 14px;
 }
 
 .add-row input:focus {
   outline: 2px solid var(--accent);
+}
+
+.app .add-row button {
+  padding: 9px 14px;
 }
 
 .error {
@@ -180,22 +278,14 @@ body {
   font-size: 13px;
 }
 
-/* ---- 자료실 열기 버튼 ---- */
 .app .open-library {
-  padding: 10px 12px;
+  padding: 9px 12px;
   font-size: 13px;
-  background: #fff7ed;
-  color: #b45309;
-  border: 1px solid #fed7aa;
+  background: var(--warm-soft);
+  color: var(--warm);
+  border: 1px solid var(--warm-soft);
 }
 
-.app .open-library:hover {
-  background: #ffedd5;
-}
-
-/* =========================================================
-   예배 순서
-   ========================================================= */
 .order-empty {
   color: var(--sub);
   font-size: 13px;
@@ -230,7 +320,8 @@ body {
 }
 
 .order-handle {
-  color: #b0b6c0;
+  color: var(--sub);
+  opacity: 0.6;
   font-size: 12px;
   cursor: grab;
   letter-spacing: -2px;
@@ -254,6 +345,7 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .order-title strong {
@@ -274,11 +366,6 @@ body {
   font-weight: 700;
 }
 
-.order-actions {
-  display: flex;
-  gap: 2px;
-}
-
 .app .order-actions button {
   padding: 2px 6px;
   font-size: 11px;
@@ -290,7 +377,6 @@ body {
   background: var(--border);
 }
 
-/* 드래그: 놓일 자리 파란 선 */
 .order-item.drop-before::before,
 .order-item.drop-after::after {
   content: '';
@@ -310,12 +396,10 @@ body {
   bottom: -5px;
 }
 
-/* =========================================================
-   종류별 색 (태그 · 자료실 점)
-   ========================================================= */
+/* ---- 종류별 색 ---- */
 .order-tag,
 .cat-dot {
-  background: var(--accent); /* 기본 = 성경 */
+  background: var(--accent);
 }
 
 .order-tag {
@@ -353,128 +437,320 @@ body {
 }
 
 /* =========================================================
-   가운데: 송출 영역
+   TV 화면 축소판 (가운데 미리보기 · 오른쪽 TV 화면 공통)
    ========================================================= */
-.stage {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+.canvas {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 8px;
   overflow: hidden;
+  container-type: size;
 }
 
-.stage-main {
+.canvas img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.canvas-text {
+  position: absolute;
+  inset: 0;
+  padding: 6cqh 8cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3cqh;
+  color: #fff;
+}
+
+.canvas-ref {
+  font-size: 5cqh;
+  font-weight: 700;
+  color: #f2e6cc;
+}
+
+.canvas-ref::after {
+  content: '';
+  display: block;
+  width: 30cqh;
+  height: 2px;
+  margin-top: 1.5cqh;
+  background: linear-gradient(to right, #b8a06a, transparent);
+}
+
+.canvas-body {
+  font-size: 5.5cqh;
+  line-height: 1.5;
+  font-weight: 500;
+  white-space: pre-line;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 9;
+  -webkit-box-orient: vertical;
+}
+
+.canvas-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 8cqh;
+  font-weight: 700;
+}
+
+.canvas-end {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 15px;
+}
+
+/* =========================================================
+   가운데: 다음 화면 미리보기
+   ========================================================= */
+.center {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.center-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.center-head h2 {
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.center-count {
+  color: var(--sub);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.center-badge {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.center-canvas {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  container-type: size;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: safe center;
-  gap: 16px;
-  padding: 24px;
+  justify-content: center;
 }
 
-.stage-empty {
-  color: var(--sub);
-}
-
-.preview {
-  width: 520px;
-  max-width: 100%;
-  background: var(--panel);
+.center-canvas > .canvas {
+  width: min(100cqw, calc(100cqh * 16 / 9));
   border: 2px solid var(--accent);
-  border-radius: 12px;
-  padding: 20px;
+}
+
+.center-nav {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
 }
 
-.preview.waiting {
-  border: 2px dashed var(--border);
+.center-help {
+  margin-left: auto;
   color: var(--sub);
-  text-align: center;
-}
-
-.preview.live-card {
-  border-color: var(--live);
-}
-
-.preview.next-card {
-  border: 1px dashed #c4c9d2;
-  opacity: 0.75;
-}
-
-.preview-label {
   font-size: 12px;
-  font-weight: 700;
-  color: var(--accent);
 }
 
-.preview-label.live {
-  color: var(--live);
-}
-
-.preview-img {
-  width: 100%;
-  max-height: 260px;
-  object-fit: contain;
-  background: #000;
-  border-radius: 6px;
-}
-
-.blackout-banner {
-  background: #14161b;
-  color: #fff;
-  padding: 8px 16px;
+.jump-box {
+  padding: 6px 12px;
   border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
   font-size: 14px;
   font-weight: 700;
 }
 
-.jump-box {
-  background: var(--accent);
+.empty {
+  margin: auto;
+  color: var(--sub);
+  text-align: center;
+}
+
+/* =========================================================
+   오른쪽: TV 화면 + 빠른 성경
+   ========================================================= */
+.right {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 2px solid var(--live);
+}
+
+.live-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-pill {
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--live);
   color: #fff;
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 700;
 }
 
-.bottom-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+.live-ref {
+  margin-left: auto;
+  color: var(--sub);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .app .blackout-btn {
   background: #000;
   color: #fff;
+  border: 1px solid var(--border);
 }
 
 .app .blackout-btn.on {
   background: var(--live);
 }
 
-.live-info {
-  color: var(--sub);
-  font-size: 14px;
-}
-
-.shortcuts {
-  color: var(--sub);
-  font-size: 13px;
-  text-align: center;
-}
-
-/* ---- 하단 페이지 줄 ---- */
-.page-strip {
-  border-top: 1px solid var(--border);
-  background: var(--panel);
-  padding: 12px 16px;
+/* ---- 빠른 성경 ---- */
+.quick-bible {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.quick-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sub);
+  font-size: 13px;
+  min-width: 0;
+}
+
+.app .quick-path button {
+  padding: 2px 6px;
+  font-size: 13px;
+  background: transparent;
+  color: var(--accent);
+}
+
+.quick-here {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.quick-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--panel2);
+}
+
+.app .quick-tab {
+  flex: 1;
+  padding: 6px;
+  font-size: 13px;
+  background: transparent;
+  color: var(--sub);
+}
+
+.app .quick-tab.active {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
+
+.quick-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  align-content: start;
+  gap: 4px;
+}
+
+.quick-grid.books {
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+}
+
+.app .quick-cell {
+  padding: 8px 0;
+  font-size: 13px;
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid transparent;
+}
+
+.app .quick-cell:hover {
+  border-color: var(--accent);
+}
+
+.app .quick-cell.live {
+  background: var(--live-soft);
+  color: var(--live);
+  border-color: var(--live);
+  font-weight: 700;
+}
+
+.quick-hint {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+/* =========================================================
+   아래: 페이지 줄
+   ========================================================= */
+.page-strip {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
 .strip-header {
@@ -484,15 +760,14 @@ body {
   font-size: 14px;
 }
 
-.strip-count {
+.strip-count,
+.strip-hint {
   color: var(--sub);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .strip-hint {
   margin-left: auto;
-  color: var(--sub);
-  font-size: 12px;
 }
 
 .strip-list {
@@ -504,7 +779,7 @@ body {
 
 .app .thumb {
   flex: 0 0 auto;
-  width: 176px;
+  width: 160px;
   padding: 4px;
   border: 2px solid var(--border);
   border-radius: 8px;
@@ -560,6 +835,7 @@ body {
 }
 
 .thumb-text span {
+  white-space: pre-line;
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
@@ -596,7 +872,7 @@ body {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(0, 0, 0, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -607,12 +883,14 @@ body {
   width: 440px;
   max-height: 80vh;
   background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
 }
 
 .modal-header {
@@ -741,8 +1019,8 @@ body {
 
 /* ---- 자료실 ---- */
 .library-modal {
-  width: 760px;
-  height: 80vh;
+  width: 820px;
+  height: 82vh;
 }
 
 .library-body {
@@ -803,11 +1081,41 @@ body {
   gap: 10px;
 }
 
+.library-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--panel2);
+}
+
+.app .library-tab {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: transparent;
+  color: var(--sub);
+}
+
+.app .library-tab.active {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
+
+.library-tab small {
+  margin-left: 4px;
+  color: var(--sub);
+  font-weight: 400;
+}
+
 .library-top {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 16px;
+  min-height: 34px;
 }
 
 .library-count {
@@ -830,6 +1138,7 @@ body {
 .library-message {
   font-size: 13px;
   color: var(--sub);
+  white-space: pre-line; /* 안내문의 줄바꿈 보이게 */
 }
 
 .library-search {
@@ -837,7 +1146,6 @@ body {
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 15px;
-  font-family: inherit;
 }
 
 .library-search:focus {
@@ -886,13 +1194,62 @@ body {
 .app .lib-remove {
   padding: 4px 8px;
   font-size: 12px;
-  background: transparent;
+  border: none;
   color: var(--sub);
 }
 
 .app .lib-remove:hover {
   background: var(--live-soft);
   color: var(--live);
+}
+
+.hymn-number {
+  font-weight: 700;
+  color: #d97706;
+  min-width: 48px;
+}
+
+/* ---- 성경책 찬송가 번호 버튼 ---- */
+.hymn-hover {
+  min-height: 20px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--warm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hymn-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  align-content: start;
+  gap: 6px;
+}
+
+.app .hymn-cell {
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid transparent;
+}
+
+.app .hymn-cell:hover {
+  background: var(--warm-soft);
+  color: var(--warm);
+  border-color: var(--warm);
+}
+
+/* 교독문 번호 버튼은 교독문 색(청록)으로 */
+.app .hymn-cell.reading:hover {
+  background: rgba(14, 165, 164, 0.12);
+  color: #0ea5a4;
+  border-color: #0ea5a4;
 }
 
 /* =========================================================
@@ -929,6 +1286,7 @@ body {
   line-height: 1.5;
   font-weight: 500;
   letter-spacing: -0.01em;
+  white-space: pre-line;
 }
 
 .output-image {

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type {
+  BibleBookInfo,
   ImportProgress,
   ImportResult,
   LibraryCategory,
@@ -22,6 +23,7 @@ const api = {
 
   // ---- 성경 ----
   getVerses: (query: string): Promise<VerseResult> => ipcRenderer.invoke('get-verses', query),
+  getBibleStructure: (): Promise<BibleBookInfo[]> => ipcRenderer.invoke('bible-structure'),
 
   // ---- 자료실 ----
   listLibrary: (): Promise<LibraryEntry[]> => ipcRenderer.invoke('library-list'),

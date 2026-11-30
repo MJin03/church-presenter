@@ -2,7 +2,7 @@ import { app, shell, BrowserWindow, ipcMain, screen, dialog, protocol } from 'el
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { loadBible, getVerses } from './bible'
+import { loadBible, getVerses, getBibleStructure } from './bible'
 import { loadLibrary, listLibrary, importFiles, registerLibraryProtocol, removeEntry } from './library'
 import {
   initServices,
@@ -20,7 +20,6 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'library', privileges: { standard: true, secure: true, supportFetchAPI: true } }
 ])
 
-// 창에 React 화면 불러오기 ('' = 조작 화면, 'output' = 송출 화면)
 function loadRenderer(win: BrowserWindow, hash = ''): void {
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#${hash}`)
@@ -31,7 +30,6 @@ function loadRenderer(win: BrowserWindow, hash = ''): void {
 
 let outputWindow: BrowserWindow | null = null
 
-// 송출 창: TV가 있으면 TV에 전체화면, 없으면 노트북에 작은 창
 function createOutputWindow(): void {
   const primary = screen.getPrimaryDisplay()
   const external = screen.getAllDisplays().find((d) => d.id !== primary.id)
@@ -58,7 +56,6 @@ function createOutputWindow(): void {
   })
 }
 
-// 조작 창
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: 1440,
@@ -78,7 +75,7 @@ function createWindow(): void {
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
-  mainWindow.on('closed', () => app.quit()) // 조작 창을 닫으면 프로그램 종료
+  mainWindow.on('closed', () => app.quit())
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
@@ -108,19 +105,21 @@ app.whenReady().then(() => {
 
   // ---- 성경 ----
   ipcMain.handle('get-verses', (_event, query: string) => getVerses(query))
+  ipcMain.handle('bible-structure', () => getBibleStructure())
 
   // ---- 자료실 ----
   ipcMain.handle('library-list', () => listLibrary())
   ipcMain.handle('library-remove', (_event, id: string) => removeEntry(id))
   ipcMain.handle('library-import', async (event, category: LibraryCategory) => {
     const pick = await dialog.showOpenDialog({
-      title: '자료실에 올릴 파일 선택 (PPT 또는 사진)',
+      title: '자료실에 올릴 파일 선택 (PPT 또는 사진, 여러 개 가능)',
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'PPT · 사진', extensions: ['ppt', 'pptx', 'png', 'jpg', 'jpeg'] }]
     })
     if (pick.canceled) return { imported: [], failed: [] }
 
-    return importFiles(pick.filePaths, category, (done, total, title) => {
+    // 성경책 찬송가 645곡은 고정 → 새로 올리는 건 항상 '따로 올린 찬송'
+    return importFiles(pick.filePaths, category, 'custom', (done, total, title) => {
       event.sender.send('import-progress', { done, total, title })
     })
   })

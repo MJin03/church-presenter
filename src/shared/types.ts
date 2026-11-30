@@ -12,7 +12,7 @@ export type ImageSlide = {
   kind: 'image'
   ref: string // 표시용 이름 (예: '304장 · 2')
   src: string // 이미지 주소 (library://page/아이디/번호)
-  label?: string // 작은 표시 (예: '1절') — 없을 수도 있음
+  label?: string // 작은 표시 (예: '1절')
 }
 
 export type Slide = TextSlide | ImageSlide
@@ -20,18 +20,33 @@ export type Slide = TextSlide | ImageSlide
 // 구절 불러오기 결과
 export type VerseResult = { ok: true; slides: TextSlide[] } | { ok: false; error: string }
 
+// ---------- 빠른 성경 ----------
+
+// 책 하나의 구조 (빠른 성경 버튼용)
+export type BibleBookInfo = {
+  id: number // 1~66
+  name: string // '창세기'
+  abbr: string // '창'
+  verseCounts: number[] // verseCounts[장-1] = 그 장의 절 수
+}
+
 // ---------- 자료실 ----------
 
 // 자료실 분류: 찬송가 / 교독문 / 사도신경 / 주기도문 / 기타
 export type LibraryCategory = 'hymn' | 'reading' | 'creed' | 'lords' | 'etc'
 
-// 자료실 항목 하나 (PPT 하나)
+// 찬송가 출처: 성경책 찬송가 / 따로 올린 찬송
+export type HymnSource = 'book' | 'custom'
+
+// 자료실 항목 하나 (PPT 하나 또는 사진 묶음)
 export type LibraryEntry = {
   id: string
   category: LibraryCategory
   title: string
   pageCount: number
   verses?: (number | null)[] // 장마다 몇 절인지 (찬송가만, 모르면 null)
+  source?: HymnSource // 찬송가만: 성경책 / 따로 올린
+  number?: number // 성경책 찬송가·교독문 번호 (파일 이름에서 찾음)
 }
 
 // 가져오기 결과
@@ -45,24 +60,21 @@ export type ImportProgress = { done: number; total: number; title: string }
 
 // ---------- 예배 순서 ----------
 
-// 예배 순서의 항목 하나
 export type ServiceItem = {
   id: string
-  kind: 'bible' | LibraryCategory // 성경 / 찬송가 / 교독문 / …
+  kind: 'bible' | LibraryCategory
   title: string
   slides: Slide[]
 }
 
-// 예배 순서 파일 (저장·불러오기 형식)
 export type ServiceFile = {
   version: 1
   name: string // 예배 이름
-  date: string // 예배 날짜 'YYYY-MM-DD'
+  date: string // 'YYYY-MM-DD'
   items: ServiceItem[]
   savedAt?: string
 }
 
-// 불러오기 목록용 요약
 export type ServiceSummary = { date: string; name: string; count: number }
 export type ServiceMonth = { month: string; services: ServiceSummary[] }
 export type ServiceYear = { year: string; months: ServiceMonth[] }

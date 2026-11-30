@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { parseReference } from '../shared/reference'
-import type { TextSlide, VerseResult } from '../shared/types'
+import type { BibleBookInfo, TextSlide, VerseResult } from '../shared/types'
 
 type BibleData = {
   version: string
@@ -14,7 +14,6 @@ let bible: BibleData | null = null
 
 // 프로그램 시작 시 성경 파일을 메모리에 올리기
 export function loadBible(): void {
-  // app.getAppPath(): 프로그램이 있는 폴더 (개발 중엔 프로젝트 폴더)
   const file = join(app.getAppPath(), 'resources', 'bible', 'krv.json')
   bible = JSON.parse(readFileSync(file, 'utf-8'))
 }
@@ -43,4 +42,15 @@ export function getVerses(query: string): VerseResult {
     slides.push({ kind: 'text', ref: `${book.abbr} ${ref.chapter}:${v}`, text: chapter[v - 1] })
   }
   return { ok: true, slides }
+}
+
+// 성경 구조: 책마다 장 수, 장마다 절 수 (빠른 성경 버튼용)
+export function getBibleStructure(): BibleBookInfo[] {
+  if (!bible) return []
+  return bible.books.map((b) => ({
+    id: b.id,
+    name: b.name,
+    abbr: b.abbr,
+    verseCounts: b.chapters.map((verses) => verses.length)
+  }))
 }
