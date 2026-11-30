@@ -1,11 +1,11 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
-import type { 
+import type {
   ImportProgress,
   ImportResult,
   LibraryCategory,
   LibraryEntry,
-  Slide, 
-  VerseResult 
+  Slide,
+  VerseResult
 } from '../shared/types'
 
 declare global {
@@ -15,9 +15,9 @@ declare global {
       showSlide: (slide: Slide | null) => void
       onSlide: (callback: (slide: Slide | null) => void) => () => void
       getVerses: (query: string) => Promise<VerseResult>
-      listlibrary: () => Promise<LibraryEntry[]>
+      listLibrary: () => Promise<LibraryEntry[]>
       importLibrary: (category: LibraryCategory) => Promise<ImportResult>
-      onImportProgress: (callbak: (p: ImportProgress) => void => () => void)
+      onImportProgress: (callback: (p: ImportProgress) => void) => () => void
     }
   }
 }

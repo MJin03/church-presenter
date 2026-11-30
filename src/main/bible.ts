@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { parseReference } from '../shared/reference'
-import type { Slide, VerseResult } from '../shared/types'
+import type { TextSlide, VerseResult } from '../shared/types'
 
 type BibleData = {
   version: string
@@ -38,9 +38,9 @@ export function getVerses(query: string): VerseResult {
     return { ok: false, error: `${book.name} ${ref.chapter}장은 ${chapter.length}절까지 있어요` }
   }
 
-  const slides: Slide[] = []
+  const slides: TextSlide[] = []
   for (let v = start; v <= end; v++) {
-    slides.push({ ref: `${book.abbr} ${ref.chapter}:${v}`, text: chapter[v - 1] })
+    slides.push({ kind: 'text', ref: `${book.abbr} ${ref.chapter}:${v}`, text: chapter[v - 1] })
   }
   return { ok: true, slides }
 }

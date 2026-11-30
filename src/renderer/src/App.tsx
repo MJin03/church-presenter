@@ -1,34 +1,44 @@
-import { useEffect, useState } from 'react'
-import type { ServiceItem, Slide } from '../../shared/types'
+import { useEffect, useRef, useState } from 'react'
+import type { LibraryEntry, ServiceItem, Slide } from '../../shared/types'
 import OrderList from './components/OrderList'
 import LibraryPanel from './components/LibraryPanel'
+import SlideView from './components/SlideView'
+import PageStrip from './components/PageStrip'
 
-// 구절 목록으로 순서 제목 만들기: '창 1:1' 또는 '창 1:1-5'
+const newId = (): string => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
 function makeTitle(slides: Slide[]): string {
   const first = slides[0].ref
   if (slides.length === 1) return first
-  const lastVerse = slides[slides.length - 1].ref.split(':')[1] // '창 1:5' → '5'
+  const lastVerse = slides[slides.length - 1].ref.split(':')[1]
   return `${first}-${lastVerse}`
 }
 
 function App(): React.JSX.Element {
-  const [query, setQuery] = useState('') // 입력창 글자
-  const [items, setItems] = useState<ServiceItem[]>([]) // 예배 순서 목록
-  const [activeId, setActiveId] = useState<string | null>(null) // 선택한 순서 항목
-  const [index, setIndex] = useState(0) // 그 항목 안에서 지금 위치
-  const [started, setStarted] = useState(false) // 그 항목을 TV에 띄우기 시작했는지
+  const [query, setQuery] = useState('')
+  const [items, setItems] = useState<ServiceItem[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [index, setIndex] = useState(0)
+  const [started, setStarted] = useState(false)
   const [error, setError] = useState('')
-  const [live, setLive] = useState<Slide | null>(null) // 마지막으로 송출한 구절
-  const [liveItemId, setLiveItemId] = useState<string | null>(null) // 송출 중인 순서 항목
+  const [live, setLive] = useState<Slide | null>(null)
+  const [liveItemId, setLiveItemId] = useState<string | null>(null)
   const [blackout, setBlackout] = useState(false)
+  const [jump, setJump] = useState('') // 입력 중인 숫자
+  const jumpTimer = useRef<number | null>(null) // 숫자 이동 대기 타이머
 
   const activeItem = items.find((it) => it.id === activeId)
   const slides = activeItem ? activeItem.slides : []
 
-  // 순서 항목 선택: TV는 그대로, 대기 상태로
-  // (단, 지금 송출 중인 항목으로 돌아오면 보던 절 위치 유지)
+  const clearJump = (): void => {
+    if (jumpTimer.current) window.clearTimeout(jumpTimer.current)
+    jumpTimer.current = null
+    setJump('')
+  }
+
   const select = (id: string): void => {
     setActiveId(id)
+    clearJump()
     const item = items.find((it) => it.id === id)
     if (item && id === liveItemId && live) {
       setIndex(Math.max(item.slides.findIndex((s) => s.ref === live.ref), 0))
@@ -39,8 +49,15 @@ function App(): React.JSX.Element {
     }
   }
 
-  // 본문 추가: 메인에서 구절을 받아 순서 맨 끝에 붙이기
-  const addItem = async (): Promise<void> => {
+  const appendItem = (item: ServiceItem): void => {
+    setItems((prev) => [...prev, item])
+    setActiveId(item.id)
+    setIndex(0)
+    setStarted(false)
+    clearJump()
+  }
+
+  const addBible = async (): Promise<void> => {
     if (!query.trim()) return
     try {
       const result = await window.api.getVerses(query)
@@ -48,16 +65,7 @@ function App(): React.JSX.Element {
         setError(result.error)
         return
       }
-      const item: ServiceItem = {
-        id: `${Date.now()}-${Math.random()}`, // 겹치지 않는 고유 이름표
-        kind: 'bible',
-        title: makeTitle(result.slides),
-        slides: result.slides
-      }
-      setItems((prev) => [...prev, item]) // 기존 목록 + 새 항목
-      setActiveId(item.id)
-      setIndex(0)
-      setStarted(false)
+      appendItem({ id: newId(), kind: 'bible', title: makeTitle(result.slides), slides: result.slides })
       setQuery('')
       setError('')
       ;(document.activeElement as HTMLElement | null)?.blur()
@@ -66,24 +74,35 @@ function App(): React.JSX.Element {
     }
   }
 
+  const addLibrary = (entry: LibraryEntry): void => {
+    const pages = Array.from(
+      { length: entry.pageCount },
+      (_, i): Slide => ({
+        kind: 'image',
+        ref: `${entry.title} · ${i + 1}`,
+        src: `library://page/${entry.id}/${i + 1}`
+      })
+    )
+    appendItem({ id: newId(), kind: entry.category, title: entry.title, slides: pages })
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  }
+
   const removeItem = (id: string): void => {
     setItems((prev) => prev.filter((it) => it.id !== id))
     if (id === activeId) setActiveId(null)
   }
 
-  // 순서 바꾸기: i번째와 i+dir번째 자리 맞바꾸기
   const moveItem = (id: string, dir: -1 | 1): void => {
     setItems((prev) => {
       const i = prev.findIndex((it) => it.id === id)
       const j = i + dir
-      if (i < 0 || j < 0 || j >= prev.length) return prev // 맨 위/아래면 그대로
+      if (i < 0 || j < 0 || j >= prev.length) return prev
       const copy = [...prev]
       ;[copy[i], copy[j]] = [copy[j], copy[i]]
       return copy
     })
   }
 
-  // ↑/↓: 이전/다음 순서 항목으로
   const selectSibling = (dir: -1 | 1): void => {
     if (items.length === 0) return
     const i = items.findIndex((it) => it.id === activeId)
@@ -91,7 +110,6 @@ function App(): React.JSX.Element {
     select(items[j].id)
   }
 
-  // i번째 절을 TV에 바로 송출
   const show = (i: number): void => {
     const slide = slides[i]
     if (!slide) return
@@ -106,6 +124,27 @@ function App(): React.JSX.Element {
   const next = (): void => show(started ? Math.min(index + 1, slides.length - 1) : index)
   const prev = (): void => show(started ? Math.max(index - 1, 0) : index)
 
+  // 숫자 누르면 이동: 더 붙을 수 없으면 즉시, 붙을 수 있으면 0.7초 기다렸다가
+  const pressDigit = (digit: string): void => {
+    const buffer = (jump + digit).slice(0, 3)
+    const n = Number(buffer)
+    if (jumpTimer.current) window.clearTimeout(jumpTimer.current)
+
+    const go = (): void => {
+      clearJump()
+      if (n >= 1 && n <= slides.length) show(n - 1)
+    }
+
+    // 예: 5장짜리에서 '3' → '30'은 없으니 바로 이동
+    const canGrow = Number(buffer + '0') <= slides.length
+    if (!canGrow) {
+      go()
+      return
+    }
+    setJump(buffer)
+    jumpTimer.current = window.setTimeout(go, 700)
+  }
+
   const toggleBlackout = (): void => {
     if (blackout) {
       setBlackout(false)
@@ -116,7 +155,6 @@ function App(): React.JSX.Element {
     }
   }
 
-  // 키보드 단축키
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const tag = (e.target as HTMLElement).tagName
@@ -140,6 +178,16 @@ function App(): React.JSX.Element {
 
       if (slides.length === 0) return
 
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault()
+        pressDigit(e.key)
+        return
+      }
+      if (e.key === 'Escape') {
+        clearJump()
+        return
+      }
+
       if (e.key === 'ArrowRight' || e.key === ' ') {
         e.preventDefault()
         next()
@@ -154,14 +202,13 @@ function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [slides, index, next, prev, show, toggleBlackout, selectSibling])
+  }, [slides, index, jump, next, prev, show, pressDigit, toggleBlackout, selectSibling])
 
   const current = started ? slides[index] : undefined
   const upcoming = started ? slides[index + 1] : undefined
 
   return (
     <main className="app">
-      {/* ---------- 왼쪽: 예배 순서 ---------- */}
       <aside className="sidebar">
         <h1>Church Presenter</h1>
 
@@ -170,12 +217,12 @@ function App(): React.JSX.Element {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') addItem()
+              if (e.key === 'Enter') addBible()
               if (e.key === 'Escape') e.currentTarget.blur()
             }}
-            placeholder="예: 창 1:1-5"
+            placeholder="성경 본문 (예: 창 1:1-5)"
           />
-          <button onClick={addItem}>추가</button>
+          <button onClick={addBible}>추가</button>
         </div>
         {error && <p className="error">{error}</p>}
 
@@ -188,65 +235,52 @@ function App(): React.JSX.Element {
           onRemove={removeItem}
           onMove={moveItem}
         />
-        <LibraryPanel />
+
+        <LibraryPanel onAdd={addLibrary} />
       </aside>
 
-      {/* ---------- 오른쪽: 송출 영역 ---------- */}
       <section className="stage">
-        {blackout && <div className="blackout-banner">● TV 블랙 화면 중 · B를 누르면 돌아와요</div>}
+        {/* 위: 미리보기 영역 */}
+        <div className="stage-main">
+          {blackout && <div className="blackout-banner">● TV 블랙 화면 중 · B를 누르면 돌아와요</div>}
+          {jump && <div className="jump-box">{jump}번으로 이동…</div>}
 
-        {!activeItem && <p className="stage-empty">왼쪽에서 본문을 추가하거나 선택하세요</p>}
+          {!activeItem && <p className="stage-empty">왼쪽에서 본문을 추가하거나 자료실에서 고르세요</p>}
 
-        {activeItem && (
-          <>
-            <h2 className="stage-title">{activeItem.title}</h2>
-
-            <div className="verse-list">
-              {slides.map((s, i) => {
-                let className = 'verse'
-                if (i === index) className += started ? ' live' : ' active'
-                return (
-                  <button key={s.ref} className={className} onClick={() => show(i)}>
-                    {s.ref}
-                  </button>
-                )
-              })}
+          {activeItem && !started && (
+            <div className="preview waiting">
+              대기 중 · Space 또는 Enter를 누르면 <strong>{slides[index].ref}</strong>부터 시작해요
             </div>
+          )}
 
-            {!started && (
-              <div className="preview waiting">
-                대기 중 · Space 또는 Enter를 누르면 <strong>{slides[index].ref}</strong>부터 시작해요
-              </div>
-            )}
+          {current && (
+            <div className="preview live-card">
+              <div className="preview-label live">{blackout ? '송출 중 (블랙으로 가림)' : '송출 중'}</div>
+              <SlideView slide={current} />
+            </div>
+          )}
 
-            {current && (
-              <div className="preview live-card">
-                <div className="preview-label live">{blackout ? '송출 중 (블랙으로 가림)' : '송출 중'}</div>
-                <strong>{current.ref}</strong>
-                <p>{current.text}</p>
-              </div>
-            )}
+          {upcoming && (
+            <div className="preview next-card">
+              <div className="preview-label">다음</div>
+              <SlideView slide={upcoming} />
+            </div>
+          )}
 
-            {upcoming && (
-              <div className="preview next-card">
-                <div className="preview-label">다음 절</div>
-                <strong>{upcoming.ref}</strong>
-                <p>{upcoming.text}</p>
-              </div>
-            )}
-          </>
-        )}
+          <div className="bottom-row">
+            <button className={blackout ? 'blackout-btn on' : 'blackout-btn'} onClick={toggleBlackout}>
+              {blackout ? '블랙 해제 (B)' : '블랙 화면 (B)'}
+            </button>
+            <p className="live-info">TV 화면: {blackout ? '블랙' : live ? live.ref : '없음'}</p>
+          </div>
 
-        <div className="bottom-row">
-          <button className={blackout ? 'blackout-btn on' : 'blackout-btn'} onClick={toggleBlackout}>
-            {blackout ? '블랙 해제 (B)' : '블랙 화면 (B)'}
-          </button>
-          <p className="live-info">TV 화면: {blackout ? '블랙' : live ? live.ref : '없음'}</p>
+          <p className="shortcuts">
+            ↑↓ 순서 이동 · Space / → 다음 · ← 이전 · 숫자 바로 이동 · Enter 지금 장 송출 · B 블랙
+          </p>
         </div>
 
-        <p className="shortcuts">
-          ↑↓ 순서 이동 · Space / → 다음 절 · ← 이전 절 · Enter 지금 절 송출 · B 블랙 · Esc 입력창 나가기
-        </p>
+        {/* 아래: 페이지 썸네일 줄 */}
+        {activeItem && <PageStrip item={activeItem} index={index} started={started} onSelect={show} />}
       </section>
     </main>
   )
