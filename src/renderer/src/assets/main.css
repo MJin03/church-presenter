@@ -1,12 +1,17 @@
-/* 테마 색상 */
+/* =========================================================
+   테마 색상
+   ========================================================= */
 :root {
   --bg: #f3f4f7;
   --panel: #ffffff;
+  --panel2: #f6f7f9;
   --border: #dce0e7;
   --text: #14161b;
   --sub: #5e6573;
   --accent: #2f6bff;
+  --accent-soft: #eef3ff;
   --live: #e5383b;
+  --live-soft: #fdecec;
 }
 
 * {
@@ -22,11 +27,13 @@ body {
   word-break: keep-all;
 }
 
-/* ---------- 조작 화면: 전체 배치 ---------- */
+/* =========================================================
+   전체 배치 + 기본 버튼
+   ========================================================= */
 .app {
   height: 100vh;
   display: grid;
-  grid-template-columns: 320px 1fr; /* 왼쪽 320px 고정, 오른쪽 나머지 전부 */
+  grid-template-columns: 320px 1fr;
 }
 
 .app button {
@@ -45,7 +52,9 @@ body {
   cursor: not-allowed;
 }
 
-/* ---------- 왼쪽: 예배 순서 ---------- */
+/* =========================================================
+   왼쪽 사이드바
+   ========================================================= */
 .sidebar {
   background: var(--panel);
   border-right: 1px solid var(--border);
@@ -53,7 +62,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  overflow-y: auto; /* 순서가 많아지면 이 안에서만 스크롤 */
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .sidebar h1 {
@@ -65,528 +75,7 @@ body {
   margin-top: 8px;
 }
 
-.add-row {
-  display: flex;
-  gap: 6px;
-}
-
-.add-row input {
-  flex: 1; /* 남는 폭을 전부 차지 */
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 15px;
-  font-family: inherit;
-}
-
-.add-row input:focus {
-  outline: 2px solid var(--accent);
-}
-
-.error {
-  color: var(--live);
-  font-size: 13px;
-}
-
-.order-empty {
-  color: var(--sub);
-  font-size: 13px;
-}
-
-.order-list {
-  list-style: none; /* 기본 번호 표시 없애기 (직접 그릴 거라서) */
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.order-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: #f6f7f9;
-  cursor: pointer;
-}
-
-.order-item.active {
-  border: 2px solid var(--accent);
-  background: #eef3ff;
-}
-
-.order-num {
-  color: var(--sub);
-  font-weight: 700;
-  font-size: 13px;
-}
-
-.order-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.order-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.order-tag {
-  background: var(--accent);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.order-body small {
-  color: var(--sub);
-  font-size: 12px;
-}
-
-.order-live {
-  color: var(--live);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.order-actions {
-  display: flex;
-  gap: 2px;
-}
-
-/* 순서 항목의 작은 버튼 (기본 파란 버튼 덮어쓰기) */
-.app .order-actions button {
-  padding: 2px 6px;
-  font-size: 11px;
-  background: transparent;
-  color: var(--sub);
-}
-
-.app .order-actions button:hover {
-  background: var(--border);
-}
-
-/* ---------- 오른쪽: 송출 영역 (위: 미리보기 / 아래: 페이지 줄) ---------- */
-.stage {
-  display: flex;
-  flex-direction: column;
-  min-height: 0; /* 안쪽에서 스크롤이 되려면 필요 */
-  overflow: hidden;
-}
-
-.stage-main {
-  flex: 1; /* 남는 높이 전부 */
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: safe center; /* 내용이 넘치면 위가 잘리지 않게 '안전한' 가운데 */
-  gap: 16px;
-  padding: 24px;
-}
-
-.stage-empty {
-  color: var(--sub);
-}
-
-.stage-title {
-  font-size: 22px;
-}
-
-/* ---------- 하단 페이지 줄 ---------- */
-.page-strip {
-  border-top: 1px solid var(--border);
-  background: var(--panel);
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.strip-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-}
-
-.strip-count {
-  color: var(--sub);
-  font-size: 13px;
-}
-
-.strip-hint {
-  margin-left: auto; /* 오른쪽 끝으로 밀기 */
-  color: var(--sub);
-  font-size: 12px;
-}
-
-.strip-list {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto; /* 가로 스크롤 */
-  padding-bottom: 4px;
-}
-
-/* 썸네일 카드 (기본 파란 버튼 스타일 덮어쓰기) */
-.app .thumb {
-  flex: 0 0 auto; /* 줄어들지 않고 고정 크기 */
-  width: 176px;
-  padding: 4px;
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  background: #f6f7f9;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-}
-
-.app .thumb.next {
-  border-color: var(--accent);
-}
-
-.app .thumb.current {
-  border-color: var(--live);
-  background: #fdecec;
-}
-
-.thumb-media {
-  width: 100%;
-  aspect-ratio: 16 / 9; /* TV와 같은 비율 칸 */
-  background: #000;
-  border-radius: 4px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.thumb-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-/* 성경 구절 썸네일: TV 화면 축소판 */
-.thumb-text {
-  width: 100%;
-  height: 100%;
-  padding: 6px 8px;
-  color: #fff;
-  font-size: 10px;
-  line-height: 1.4;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: hidden;
-}
-
-.thumb-text strong {
-  color: #f2e6cc;
-}
-
-.thumb-text span {
-  display: -webkit-box;
-  -webkit-line-clamp: 4; /* 4줄까지만 보이고 나머지는 … */
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.thumb-foot {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 0 2px;
-}
-
-.thumb-state {
-  color: var(--accent);
-}
-
-.thumb-state.live {
-  color: var(--live);
-}
-
-.verse-list {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  max-width: 720px;
-  gap: 8px;
-}
-
-.app .verse {
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-
-.app .verse.active {
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.app .verse.live {
-  border-color: var(--live);
-  color: var(--live);
-  font-weight: 700;
-}
-
-.preview {
-  width: 520px;
-  max-width: 100%;
-  background: var(--panel);
-  border: 2px solid var(--accent);
-  border-radius: 12px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.preview.waiting {
-  border: 2px dashed var(--border);
-  color: var(--sub);
-  text-align: center;
-}
-
-.preview.live-card {
-  border-color: var(--live);
-}
-
-.preview.next-card {
-  border: 1px dashed #c4c9d2;
-  opacity: 0.75;
-}
-
-.preview-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.preview-label.live {
-  color: var(--live);
-}
-
-.blackout-banner {
-  background: #14161b;
-  color: #fff;
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.bottom-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.app .blackout-btn {
-  background: #000;
-  color: #fff;
-}
-
-.app .blackout-btn.on {
-  background: var(--live);
-}
-
-.live-info {
-  color: var(--sub);
-  font-size: 14px;
-}
-
-.shortcuts {
-  color: var(--sub);
-  font-size: 13px;
-  text-align: center;
-}
-
-/* ---------- 송출 화면 ---------- */
-.output {
-  height: 100vh;
-  background: #000;
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 6vh 8vw;
-  gap: 3vh;
-  overflow: hidden;
-}
-
-.output-ref {
-  font-size: 5vh;
-  font-weight: 700;
-  color: #f2e6cc;
-}
-
-.output-ref::after {
-  content: '';
-  display: block;
-  width: 30vh;
-  height: 2px;
-  margin-top: 1.5vh;
-  background: linear-gradient(to right, #b8a06a, transparent);
-}
-
-.output-text {
-  line-height: 1.5;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-
-/* ---------- 자료실 ---------- */
-.library {
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.library-count,
-.library-progress,
-.library-message {
-  font-size: 13px;
-  color: var(--sub);
-}
-
-.library-progress {
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.library-buttons {
-  display: flex;
-  gap: 6px;
-}
-
-.app .library-buttons button {
-  flex: 1;
-  padding: 8px 10px;
-  font-size: 13px;
-}
-
-.library-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-}
-
-.library-list li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.lib-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis; /* 제목이 길면 … 으로 줄이기 */
-  white-space: nowrap;
-}
-
-.library-list small {
-  color: var(--sub);
-}
-
-.lib-tag {
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.lib-tag.hymn {
-  background: #d97706; /* 디자인에서 정한 찬송 색 */
-}
-
-.lib-tag.reading {
-  background: #0ea5a4; /* 디자인에서 정한 교독문 색 */
-}
-
-/* 종류별 태그 색 (예배 순서) */
-.order-tag.hymn {
-  background: #d97706;
-}
-
-.order-tag.reading {
-  background: #0ea5a4;
-}
-
-/* 자료실 검색창 */
-.library-search {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 14px;
-  font-family: inherit;
-}
-
-.library-search:focus {
-  outline: 2px solid var(--accent);
-}
-
-/* 자료실 '추가' 작은 버튼 */
-.app .lib-add {
-  padding: 2px 8px;
-  font-size: 12px;
-}
-
-/* 조작 창 미리보기 이미지 */
-.preview-img {
-  width: 100%;
-  max-height: 260px;
-  object-fit: contain; /* 비율 유지하며 칸 안에 맞추기 */
-  background: #000;
-  border-radius: 6px;
-}
-
-/* 숫자 이동 안내 */
-.jump-box {
-  background: var(--accent);
-  color: #fff;
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-/* 송출 화면: PPT 이미지 */
-.output-image {
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-}
-
-.output-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain; /* 4:3 이미지면 양옆을 검게 두고 가운데 */
-}
-
-/* ---------- 예배 정보 · 저장 버튼 ---------- */
+/* ---- 예배 정보 · 저장 ---- */
 .service-bar {
   display: flex;
   flex-direction: column;
@@ -601,11 +90,22 @@ body {
   gap: 2px;
 }
 
+.service-date-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.service-weekday {
+  font-size: 13px;
+  color: var(--sub);
+}
+
 .service-date,
 .service-name {
   font-family: inherit;
   padding: 4px 8px;
-  border: 1px solid transparent; /* 평소엔 글자처럼 보이게 */
+  border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--text);
@@ -647,7 +147,7 @@ body {
 }
 
 .app .service-actions button:hover {
-  background: #f6f7f9;
+  background: var(--panel2);
 }
 
 .service-status {
@@ -655,15 +155,452 @@ body {
   color: var(--sub);
 }
 
-/* ---------- 불러오기 창 (모달) ---------- */
-.modal-backdrop {
-  position: fixed; /* 화면에 고정 */
-  inset: 0; /* 위·아래·왼쪽·오른쪽 끝까지 = 화면 전체 */
-  background: rgba(0, 0, 0, 0.4); /* 반투명 검정 */
+/* ---- 성경 본문 추가 ---- */
+.add-row {
+  display: flex;
+  gap: 6px;
+}
+
+.add-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 15px;
+  font-family: inherit;
+}
+
+.add-row input:focus {
+  outline: 2px solid var(--accent);
+}
+
+.error {
+  color: var(--live);
+  font-size: 13px;
+}
+
+/* ---- 자료실 열기 버튼 ---- */
+.app .open-library {
+  padding: 10px 12px;
+  font-size: 13px;
+  background: #fff7ed;
+  color: #b45309;
+  border: 1px solid #fed7aa;
+}
+
+.app .open-library:hover {
+  background: #ffedd5;
+}
+
+/* =========================================================
+   예배 순서
+   ========================================================= */
+.order-empty {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.order-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--panel2);
+  cursor: pointer;
+}
+
+.order-item.active {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.order-item.dragging {
+  opacity: 0.4;
+}
+
+.order-handle {
+  color: #b0b6c0;
+  font-size: 12px;
+  cursor: grab;
+  letter-spacing: -2px;
+}
+
+.order-num {
+  color: var(--sub);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.order-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.order-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.order-title strong {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-body small {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.order-live {
+  color: var(--live);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.order-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.app .order-actions button {
+  padding: 2px 6px;
+  font-size: 11px;
+  background: transparent;
+  color: var(--sub);
+}
+
+.app .order-actions button:hover {
+  background: var(--border);
+}
+
+/* 드래그: 놓일 자리 파란 선 */
+.order-item.drop-before::before,
+.order-item.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.order-item.drop-before::before {
+  top: -5px;
+}
+
+.order-item.drop-after::after {
+  bottom: -5px;
+}
+
+/* =========================================================
+   종류별 색 (태그 · 자료실 점)
+   ========================================================= */
+.order-tag,
+.cat-dot {
+  background: var(--accent); /* 기본 = 성경 */
+}
+
+.order-tag {
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.order-tag.hymn,
+.cat-dot.hymn {
+  background: #d97706;
+}
+
+.order-tag.reading,
+.cat-dot.reading {
+  background: #0ea5a4;
+}
+
+.order-tag.creed,
+.cat-dot.creed {
+  background: #7c3aed;
+}
+
+.order-tag.lords,
+.cat-dot.lords {
+  background: #c026d3;
+}
+
+.order-tag.etc,
+.cat-dot.etc {
+  background: #64748b;
+}
+
+/* =========================================================
+   가운데: 송출 영역
+   ========================================================= */
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.stage-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 16px;
+  padding: 24px;
+}
+
+.stage-empty {
+  color: var(--sub);
+}
+
+.preview {
+  width: 520px;
+  max-width: 100%;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview.waiting {
+  border: 2px dashed var(--border);
+  color: var(--sub);
+  text-align: center;
+}
+
+.preview.live-card {
+  border-color: var(--live);
+}
+
+.preview.next-card {
+  border: 1px dashed #c4c9d2;
+  opacity: 0.75;
+}
+
+.preview-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.preview-label.live {
+  color: var(--live);
+}
+
+.preview-img {
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  background: #000;
+  border-radius: 6px;
+}
+
+.blackout-banner {
+  background: #14161b;
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.jump-box {
+  background: var(--accent);
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.bottom-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.app .blackout-btn {
+  background: #000;
+  color: #fff;
+}
+
+.app .blackout-btn.on {
+  background: var(--live);
+}
+
+.live-info {
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.shortcuts {
+  color: var(--sub);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ---- 하단 페이지 줄 ---- */
+.page-strip {
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.strip-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.strip-count {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.strip-hint {
+  margin-left: auto;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.strip-list {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.app .thumb {
+  flex: 0 0 auto;
+  width: 176px;
+  padding: 4px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.app .thumb.next {
+  border-color: var(--accent);
+}
+
+.app .thumb.current {
+  border-color: var(--live);
+  background: var(--live-soft);
+}
+
+.thumb-media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 4px;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100; /* 다른 것들보다 위에 */
+}
+
+.thumb-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.thumb-text {
+  width: 100%;
+  height: 100%;
+  padding: 6px 8px;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.thumb-text strong {
+  color: #f2e6cc;
+}
+
+.thumb-text span {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.thumb-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 2px;
+}
+
+.thumb-verse {
+  color: #d97706;
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 6px;
+  margin-right: auto;
+}
+
+.thumb-state {
+  color: var(--accent);
+}
+
+.thumb-state.live {
+  color: var(--live);
+}
+
+/* =========================================================
+   모달 공통 (불러오기 · 자료실)
+   ========================================================= */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
 }
 
 .modal {
@@ -697,39 +634,17 @@ body {
 .modal-empty {
   color: var(--sub);
   font-size: 14px;
+  line-height: 1.6;
 }
 
+/* ---- 불러오기: 연·월 트리 ---- */
 .service-tree {
-  overflow-y: auto; /* 많아지면 창 안에서 스크롤 */
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
 }
 
-.tree-month {
-  margin-left: 12px;
-  margin-bottom: 8px;
-}
-
-.tree-month ul {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.service-date-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.service-weekday {
-  font-size: 13px;
-  color: var(--sub);
-}
-
-/* 연도·월 토글 버튼 */
 .app .tree-toggle {
   width: 100%;
   display: flex;
@@ -742,7 +657,7 @@ body {
 }
 
 .app .tree-toggle:hover {
-  background: #f6f7f9;
+  background: var(--panel2);
 }
 
 .app .tree-toggle.year {
@@ -766,23 +681,37 @@ body {
   color: var(--sub);
 }
 
+.tree-month {
+  margin-left: 12px;
+}
+
 .tree-month ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   margin: 4px 0 8px 20px;
 }
 
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .app .tree-item {
-  width: 100%;
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  background: #f6f7f9;
+  background: var(--panel2);
   color: var(--text);
   text-align: left;
 }
 
 .app .tree-item:hover {
-  background: #eef3ff;
+  background: var(--accent-soft);
 }
 
 .tree-date {
@@ -798,17 +727,6 @@ body {
   color: var(--sub);
 }
 
-/* 불러오기 창: 날짜 줄 + 삭제 버튼 */
-.tree-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.tree-row .tree-item {
-  flex: 1; /* 날짜 버튼이 남는 폭 전부 */
-}
-
 .app .tree-remove {
   padding: 6px 10px;
   font-size: 12px;
@@ -817,6 +735,210 @@ body {
 }
 
 .app .tree-remove:hover {
-  background: #fdecec;
+  background: var(--live-soft);
   color: var(--live);
+}
+
+/* ---- 자료실 ---- */
+.library-modal {
+  width: 760px;
+  height: 80vh;
+}
+
+.library-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 16px;
+}
+
+.library-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-right: 1px solid var(--border);
+  padding-right: 12px;
+}
+
+.app .library-cat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.app .library-cat:hover {
+  background: var(--panel2);
+}
+
+.app .library-cat.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.cat-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.cat-name {
+  flex: 1;
+}
+
+.library-cat small {
+  color: var(--sub);
+}
+
+.library-content {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.library-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.library-count {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.app .library-upload {
+  margin-left: auto;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.library-progress {
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.library-message {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.library-search {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 15px;
+  font-family: inherit;
+}
+
+.library-search:focus {
+  outline: 2px solid var(--accent);
+}
+
+.library-items {
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.library-items li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--panel2);
+  font-size: 14px;
+}
+
+.library-items li:hover {
+  background: var(--accent-soft);
+}
+
+.lib-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-items small {
+  color: var(--sub);
+}
+
+.app .lib-add {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+
+.app .lib-remove {
+  padding: 4px 8px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--sub);
+}
+
+.app .lib-remove:hover {
+  background: var(--live-soft);
+  color: var(--live);
+}
+
+/* =========================================================
+   송출 화면 (TV)
+   ========================================================= */
+.output {
+  height: 100vh;
+  background: #000;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6vh 8vw;
+  gap: 3vh;
+  overflow: hidden;
+}
+
+.output-ref {
+  font-size: 5vh;
+  font-weight: 700;
+  color: #f2e6cc;
+}
+
+.output-ref::after {
+  content: '';
+  display: block;
+  width: 30vh;
+  height: 2px;
+  margin-top: 1.5vh;
+  background: linear-gradient(to right, #b8a06a, transparent);
+}
+
+.output-text {
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.output-image {
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.output-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }

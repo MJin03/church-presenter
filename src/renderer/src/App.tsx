@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { LibraryEntry, ServiceFile, ServiceItem, Slide } from '../../shared/types'
 import { defaultServiceName, todayISO, toDotted } from '../../shared/dates'
 import OrderList from './components/OrderList'
-import LibraryPanel from './components/LibraryPanel'
+import LibraryModal from './components/LibraryModal'
 import SlideView from './components/SlideView'
 import PageStrip from './components/PageStrip'
 import ServiceBar from './components/ServiceBar'
@@ -10,6 +10,7 @@ import ServiceBrowser from './components/ServiceBrowser'
 
 const newId = (): string => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
+// 구절 목록으로 순서 제목 만들기: '창 1:1' 또는 '창 1:1-5'
 function makeTitle(slides: Slide[]): string {
   const first = slides[0].ref
   if (slides.length === 1) return first
@@ -21,9 +22,10 @@ function App(): React.JSX.Element {
   // ---- 예배 정보 ----
   const [serviceName, setServiceName] = useState(defaultServiceName(todayISO()))
   const [serviceDate, setServiceDate] = useState(todayISO())
-  const [restored, setRestored] = useState(false) // 자동 저장본 복구가 끝났는지
+  const [restored, setRestored] = useState(false)
   const [saveStatus, setSaveStatus] = useState('')
-  const [browserOpen, setBrowserOpen] = useState(false) // 불러오기 창이 열려 있는지
+  const [browserOpen, setBrowserOpen] = useState(false) // 불러오기 창
+  const [libraryOpen, setLibraryOpen] = useState(false) // 자료실 창
 
   // ---- 순서 · 송출 ----
   const [query, setQuery] = useState('')
@@ -40,8 +42,8 @@ function App(): React.JSX.Element {
 
   const activeItem = items.find((it) => it.id === activeId)
   const slides = activeItem ? activeItem.slides : []
+  const modalOpen = browserOpen || libraryOpen // 창이 열려 있으면 송출 단축키 끄기
 
-  // 지금 상태를 저장 파일 모양으로
   const currentService = (): ServiceFile => ({
     version: 1,
     name: serviceName,
@@ -51,7 +53,6 @@ function App(): React.JSX.Element {
 
   // ---------- 저장 · 불러오기 ----------
 
-  // 처음 한 번: 자동 저장본 복구
   useEffect(() => {
     window.api
       .loadAutosave()
@@ -66,13 +67,11 @@ function App(): React.JSX.Element {
       .finally(() => setRestored(true))
   }, [])
 
-  // 순서·이름·날짜가 바뀔 때마다 자동 저장 (복구가 끝난 뒤부터!)
   useEffect(() => {
     if (!restored) return
     window.api.autosaveService({ version: 1, name: serviceName, date: serviceDate, items })
   }, [items, serviceName, serviceDate, restored])
 
-  // 불러온 예배로 화면 상태 정리 (TV는 그대로)
   const applyService = (data: ServiceFile): void => {
     setItems(data.items)
     setServiceName(data.name)
@@ -83,7 +82,7 @@ function App(): React.JSX.Element {
     setLiveItemId(null)
   }
 
-    const newService = (): void => {
+  const newService = (): void => {
     if (items.length > 0 && !window.confirm('지금 순서를 비우고 새 예배를 시작할까요?')) return
     const today = todayISO()
     applyService({ version: 1, name: defaultServiceName(today), date: today, items: [] })
@@ -164,17 +163,18 @@ function App(): React.JSX.Element {
     }
   }
 
+  // 자료실 항목(PPT) 추가: 장마다 이미지 슬라이드 + 절 표시
   const addLibrary = (entry: LibraryEntry): void => {
-    const pages = Array.from(
-      { length: entry.pageCount },
-      (_, i): Slide => ({
+    const pages = Array.from({ length: entry.pageCount }, (_, i): Slide => {
+      const verse = entry.verses?.[i]
+      return {
         kind: 'image',
         ref: `${entry.title} · ${i + 1}`,
-        src: `library://page/${entry.id}/${i + 1}`
-      })
-    )
+        src: `library://page/${entry.id}/${i + 1}`,
+        label: verse ? `${verse}절` : undefined
+      }
+    })
     appendItem({ id: newId(), kind: entry.category, title: entry.title, slides: pages })
-    ;(document.activeElement as HTMLElement | null)?.blur()
   }
 
   const removeItem = (id: string): void => {
@@ -182,13 +182,15 @@ function App(): React.JSX.Element {
     if (id === activeId) setActiveId(null)
   }
 
-  const moveItem = (id: string, dir: -1 | 1): void => {
+  // 끌어서 놓은 자리로 옮기기
+  const reorderItem = (id: string, toIndex: number): void => {
     setItems((prev) => {
-      const i = prev.findIndex((it) => it.id === id)
-      const j = i + dir
-      if (i < 0 || j < 0 || j >= prev.length) return prev
+      const from = prev.findIndex((it) => it.id === id)
+      if (from < 0) return prev
       const copy = [...prev]
-      ;[copy[i], copy[j]] = [copy[j], copy[i]]
+      const [moved] = copy.splice(from, 1)
+      const target = from < toIndex ? toIndex - 1 : toIndex
+      copy.splice(target, 0, moved)
       return copy
     })
   }
@@ -216,6 +218,7 @@ function App(): React.JSX.Element {
   const next = (): void => show(started ? Math.min(index + 1, slides.length - 1) : index)
   const prev = (): void => show(started ? Math.max(index - 1, 0) : index)
 
+  // 숫자 누르면 이동: 더 붙을 수 없으면 즉시, 붙을 수 있으면 0.7초 기다렸다가
   const pressDigit = (digit: string): void => {
     const buffer = (jump + digit).slice(0, 3)
     const n = Number(buffer)
@@ -249,7 +252,7 @@ function App(): React.JSX.Element {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (browserOpen) return // 불러오기 창이 열려 있으면 송출 단축키 끄기
+      if (modalOpen) return
       const tag = (e.target as HTMLElement).tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
 
@@ -295,7 +298,7 @@ function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [browserOpen, slides, index, jump, next, prev, show, pressDigit, toggleBlackout, selectSibling])
+  }, [modalOpen, slides, index, jump, next, prev, show, pressDigit, toggleBlackout, selectSibling])
 
   const current = started ? slides[index] : undefined
   const upcoming = started ? slides[index + 1] : undefined
@@ -330,6 +333,10 @@ function App(): React.JSX.Element {
         </div>
         {error && <p className="error">{error}</p>}
 
+        <button className="open-library" onClick={() => setLibraryOpen(true)}>
+          자료실에서 추가 (찬송가 · 교독문 · 사도신경 · 주기도문 · 기타)
+        </button>
+
         <h2>예배 순서</h2>
         <OrderList
           items={items}
@@ -337,10 +344,8 @@ function App(): React.JSX.Element {
           liveItemId={liveItemId}
           onSelect={select}
           onRemove={removeItem}
-          onMove={moveItem}
+          onReorder={reorderItem}
         />
-
-        <LibraryPanel onAdd={addLibrary} />
       </aside>
 
       <section className="stage">
@@ -385,8 +390,8 @@ function App(): React.JSX.Element {
         {activeItem && <PageStrip item={activeItem} index={index} started={started} onSelect={show} />}
       </section>
 
-      {/* 불러오기 창 (열려 있을 때만) */}
       {browserOpen && <ServiceBrowser onPick={pickService} onClose={() => setBrowserOpen(false)} />}
+      {libraryOpen && <LibraryModal onAdd={addLibrary} onClose={() => setLibraryOpen(false)} />}
     </main>
   )
 }

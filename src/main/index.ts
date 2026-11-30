@@ -3,7 +3,7 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { loadBible, getVerses } from './bible'
-import { loadLibrary, listLibrary, importFiles, registerLibraryProtocol } from './library'
+import { loadLibrary, listLibrary, importFiles, registerLibraryProtocol, removeEntry } from './library'
 import {
   initServices,
   autosave,
@@ -20,6 +20,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'library', privileges: { standard: true, secure: true, supportFetchAPI: true } }
 ])
 
+// 창에 React 화면 불러오기 ('' = 조작 화면, 'output' = 송출 화면)
 function loadRenderer(win: BrowserWindow, hash = ''): void {
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#${hash}`)
@@ -30,6 +31,7 @@ function loadRenderer(win: BrowserWindow, hash = ''): void {
 
 let outputWindow: BrowserWindow | null = null
 
+// 송출 창: TV가 있으면 TV에 전체화면, 없으면 노트북에 작은 창
 function createOutputWindow(): void {
   const primary = screen.getPrimaryDisplay()
   const external = screen.getAllDisplays().find((d) => d.id !== primary.id)
@@ -56,6 +58,7 @@ function createOutputWindow(): void {
   })
 }
 
+// 조작 창
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: 1440,
@@ -75,7 +78,7 @@ function createWindow(): void {
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
-  mainWindow.on('closed', () => app.quit())
+  mainWindow.on('closed', () => app.quit()) // 조작 창을 닫으면 프로그램 종료
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
@@ -92,32 +95,28 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
+  // ---- 데이터 준비 ----
   loadBible()
   loadLibrary()
-  registerLibraryProtocol() // library:// 주소 처리 시작
+  registerLibraryProtocol()
   initServices()
 
-  // 예배 순서 저장/불러오기
-  ipcMain.on('service-autosave', (_event, data: ServiceFile) => autosave(data))
-  ipcMain.handle('service-load-autosave', () => loadAutosave())
-  ipcMain.handle('service-save', (_event, data: ServiceFile) => saveService(data))
-  ipcMain.handle('service-list', () => listServices())
-  ipcMain.handle('service-load', (_event, date: string) => loadService(date))
-    ipcMain.handle('service-delete', (_event, date: string) => deleteService(date))
-
+  // ---- 송출 ----
   ipcMain.on('show-slide', (_event, slide: Slide | null) => {
     outputWindow?.webContents.send('slide', slide)
   })
 
+  // ---- 성경 ----
   ipcMain.handle('get-verses', (_event, query: string) => getVerses(query))
 
+  // ---- 자료실 ----
   ipcMain.handle('library-list', () => listLibrary())
-
+  ipcMain.handle('library-remove', (_event, id: string) => removeEntry(id))
   ipcMain.handle('library-import', async (event, category: LibraryCategory) => {
     const pick = await dialog.showOpenDialog({
-      title: category === 'hymn' ? '찬송 PPT 선택' : '교독문 PPT 선택',
+      title: '자료실에 올릴 파일 선택 (PPT 또는 사진)',
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'PowerPoint', extensions: ['ppt', 'pptx'] }]
+      filters: [{ name: 'PPT · 사진', extensions: ['ppt', 'pptx', 'png', 'jpg', 'jpeg'] }]
     })
     if (pick.canceled) return { imported: [], failed: [] }
 
@@ -125,6 +124,14 @@ app.whenReady().then(() => {
       event.sender.send('import-progress', { done, total, title })
     })
   })
+
+  // ---- 예배 순서 저장 ----
+  ipcMain.on('service-autosave', (_event, data: ServiceFile) => autosave(data))
+  ipcMain.handle('service-load-autosave', () => loadAutosave())
+  ipcMain.handle('service-save', (_event, data: ServiceFile) => saveService(data))
+  ipcMain.handle('service-list', () => listServices())
+  ipcMain.handle('service-load', (_event, date: string) => loadService(date))
+  ipcMain.handle('service-delete', (_event, date: string) => deleteService(date))
 
   createWindow()
   createOutputWindow()

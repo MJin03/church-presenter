@@ -25,6 +25,7 @@ const api = {
 
   // ---- 자료실 ----
   listLibrary: (): Promise<LibraryEntry[]> => ipcRenderer.invoke('library-list'),
+  removeLibrary: (id: string): Promise<void> => ipcRenderer.invoke('library-remove', id),
   importLibrary: (category: LibraryCategory): Promise<ImportResult> =>
     ipcRenderer.invoke('library-import', category),
   onImportProgress: (callback: (p: ImportProgress) => void): (() => void) => {
@@ -39,7 +40,7 @@ const api = {
   saveService: (data: ServiceFile): Promise<string | null> => ipcRenderer.invoke('service-save', data),
   listServices: (): Promise<ServiceYear[]> => ipcRenderer.invoke('service-list'),
   loadService: (date: string): Promise<ServiceFile> => ipcRenderer.invoke('service-load', date),
-    deleteService: (date: string): Promise<void> => ipcRenderer.invoke('service-delete', date)
+  deleteService: (date: string): Promise<void> => ipcRenderer.invoke('service-delete', date)
 }
 
 if (process.contextIsolated) {

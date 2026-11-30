@@ -21,10 +21,34 @@ try {
     $width = [int][Math]::Round($Height * $ratio)
 
     $count = $pres.Slides.Count
+    $pages = @()
+
     for ($i = 1; $i -le $count; $i++) {
+      $slide = $pres.Slides.Item($i)
+
+      # 1) Export slide as image
       $file = Join-Path $OutputDir ("{0}.png" -f $i)
-      $pres.Slides.Item($i).Export($file, 'PNG', $width, $Height)
+      $slide.Export($file, 'PNG', $width, $Height)
+
+      # 2) Collect text from text boxes (including grouped shapes)
+      $texts = New-Object System.Collections.Generic.List[string]
+      foreach ($shape in $slide.Shapes) {
+        $targets = @($shape)
+        if ($shape.Type -eq 6) { $targets = @($shape.GroupItems) }  # 6 = group
+        foreach ($t in $targets) {
+          if ($t.HasTextFrame -and $t.TextFrame.HasText) {
+            $texts.Add([string]$t.TextFrame.TextRange.Text)
+          }
+        }
+      }
+      $pages += [pscustomobject]@{ page = $i; texts = $texts.ToArray() }
     }
+
+    # 3) Save texts as UTF-8 JSON (stdout would break Korean text)
+    $json = ConvertTo-Json -InputObject $pages -Depth 5
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [System.IO.File]::WriteAllText((Join-Path $OutputDir 'slides.json'), $json, $utf8)
+
     Write-Output $count
   }
   finally {

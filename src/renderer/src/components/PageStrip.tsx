@@ -56,6 +56,7 @@ function PageStrip({ item, index, started, onSelect }: Props): React.JSX.Element
               </div>
               <div className="thumb-foot">
                 <span>{i + 1}</span>
+                {s.kind === 'image' && s.label && <span className="thumb-verse">{s.label}</span>}
                 {isCurrent && <span className="thumb-state live">송출</span>}
                 {isNext && <span className="thumb-state">다음</span>}
               </div>
