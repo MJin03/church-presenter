@@ -38,7 +38,8 @@ const api = {
   loadAutosave: (): Promise<ServiceFile | null> => ipcRenderer.invoke('service-load-autosave'),
   saveService: (data: ServiceFile): Promise<string | null> => ipcRenderer.invoke('service-save', data),
   listServices: (): Promise<ServiceYear[]> => ipcRenderer.invoke('service-list'),
-  loadService: (date: string): Promise<ServiceFile> => ipcRenderer.invoke('service-load', date)
+  loadService: (date: string): Promise<ServiceFile> => ipcRenderer.invoke('service-load', date),
+    deleteService: (date: string): Promise<void> => ipcRenderer.invoke('service-delete', date)
 }
 
 if (process.contextIsolated) {

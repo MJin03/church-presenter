@@ -10,14 +10,21 @@ type Props = {
 function ServiceBrowser({ onPick, onClose }: Props): React.JSX.Element {
   const [years, setYears] = useState<ServiceYear[] | null>(null)
   const [error, setError] = useState('')
-  const [openYears, setOpenYears] = useState<Set<string>>(new Set()) // 펼친 연도
-  const [openMonths, setOpenMonths] = useState<Set<string>>(new Set()) // 펼친 월 ('2026-11' 형식)
+  const [message, setMessage] = useState('')
+  const [openYears, setOpenYears] = useState<Set<string>>(new Set())
+  const [openMonths, setOpenMonths] = useState<Set<string>>(new Set())
+
+  // 목록 받아오기 (처음 열 때 + 삭제 후 새로고침)
+  const refresh = async (): Promise<void> => {
+    try {
+      setYears(await window.api.listServices())
+    } catch (e) {
+      setError(`목록을 불러오지 못했어요: ${String(e)}`)
+    }
+  }
 
   useEffect(() => {
-    window.api
-      .listServices()
-      .then(setYears)
-      .catch((e) => setError(`목록을 불러오지 못했어요: ${String(e)}`))
+    refresh()
   }, [])
 
   useEffect(() => {
@@ -28,12 +35,24 @@ function ServiceBrowser({ onPick, onClose }: Props): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  // Set에서 key를 넣었다 뺐다 (새 Set을 만들어야 React가 바뀐 걸 알아요)
   const toggle = (set: Set<string>, key: string): Set<string> => {
     const next = new Set(set)
     if (next.has(key)) next.delete(key)
     else next.add(key)
     return next
+  }
+
+  // 저장된 예배 지우기
+  const remove = async (date: string, name: string): Promise<void> => {
+    const label = `${toDotted(date)} ${name}`
+    if (!window.confirm(`'${label}'을(를) 지울까요?\n지운 예배 순서는 되돌릴 수 없어요.`)) return
+    try {
+      await window.api.deleteService(date)
+      await refresh()
+      setMessage(`'${label}'을(를) 지웠어요`)
+    } catch (e) {
+      setError(`지우기 실패: ${String(e)}`)
+    }
   }
 
   return (
@@ -47,6 +66,7 @@ function ServiceBrowser({ onPick, onClose }: Props): React.JSX.Element {
         </div>
 
         {error && <p className="error">{error}</p>}
+        {message && <p className="library-message">{message}</p>}
         {years === null && !error && <p className="modal-empty">불러오는 중…</p>}
         {years?.length === 0 && <p className="modal-empty">저장된 예배가 아직 없어요</p>}
 
@@ -77,13 +97,20 @@ function ServiceBrowser({ onPick, onClose }: Props): React.JSX.Element {
                         {monthOpen && (
                           <ul>
                             {m.services.map((s) => (
-                              <li key={s.date}>
+                              <li key={s.date} className="tree-row">
                                 <button className="tree-item" onClick={() => onPick(s.date)}>
                                   <span className="tree-date">
                                     {toDotted(s.date)} ({weekdayLabel(s.date)})
                                   </span>
                                   <span className="tree-name">{s.name}</span>
                                   <small>{s.count}개</small>
+                                </button>
+                                <button
+                                  className="tree-remove"
+                                  onClick={() => remove(s.date, s.name)}
+                                  title="이 예배 순서 지우기"
+                                >
+                                  ✕
                                 </button>
                               </li>
                             ))}

@@ -4,7 +4,15 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { loadBible, getVerses } from './bible'
 import { loadLibrary, listLibrary, importFiles, registerLibraryProtocol } from './library'
-import { initServices, autosave, loadAutosave, saveService, listServices, loadService } from './services'
+import {
+  initServices,
+  autosave,
+  loadAutosave,
+  saveService,
+  listServices,
+  loadService,
+  deleteService
+} from './services'
 import type { LibraryCategory, ServiceFile, Slide } from '../shared/types'
 
 // library:// 주소를 '안전한 정식 주소'로 등록 (반드시 app 준비 전에!)
@@ -95,6 +103,7 @@ app.whenReady().then(() => {
   ipcMain.handle('service-save', (_event, data: ServiceFile) => saveService(data))
   ipcMain.handle('service-list', () => listServices())
   ipcMain.handle('service-load', (_event, date: string) => loadService(date))
+    ipcMain.handle('service-delete', (_event, date: string) => deleteService(date))
 
   ipcMain.on('show-slide', (_event, slide: Slide | null) => {
     outputWindow?.webContents.send('slide', slide)

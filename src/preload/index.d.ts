@@ -25,6 +25,7 @@ declare global {
       saveService: (data: ServiceFile) => Promise<string | null>
       listServices: () => Promise<ServiceYear[]>
       loadService: (date: string) => Promise<ServiceFile>
+      deleteService: (date: string) => Promise<void>
     }
   }
 }

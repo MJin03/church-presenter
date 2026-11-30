@@ -1,5 +1,15 @@
 import { app, dialog } from 'electron'
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { toDotted } from '../shared/dates'
 import type { ServiceFile, ServiceYear } from '../shared/types'
@@ -131,4 +141,18 @@ export function loadService(date: string): ServiceFile {
   const data = JSON.parse(readFileSync(file, 'utf-8'))
   if (!isServiceFile(data)) throw new Error('예배 순서 파일이 아니에요')
   return data
+}
+
+// 저장된 예배 순서 지우기 (+ 비어버린 월·연도 폴더 정리)
+export function deleteService(date: string): void {
+  const file = serviceFilePath(date)
+  if (!file || !existsSync(file)) return
+
+  unlinkSync(file) // 파일 지우기
+
+  const monthDir = dirname(file) // ...\2026\11
+  const yearDir = dirname(monthDir) // ...\2026
+  for (const dir of [monthDir, yearDir]) {
+    if (readdirSync(dir).length === 0) rmdirSync(dir) // 비었으면 폴더도 지우기
+  }
 }

@@ -797,3 +797,26 @@ body {
 .tree-item small {
   color: var(--sub);
 }
+
+/* 불러오기 창: 날짜 줄 + 삭제 버튼 */
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tree-row .tree-item {
+  flex: 1; /* 날짜 버튼이 남는 폭 전부 */
+}
+
+.app .tree-remove {
+  padding: 6px 10px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--sub);
+}
+
+.app .tree-remove:hover {
+  background: #fdecec;
+  color: var(--live);
+}
