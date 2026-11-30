@@ -40,8 +40,8 @@ export type BibleBookInfo = {
 
 // ---------- 자료실 ----------
 
-// 자료실 분류: 찬송가 / 교독문 / 사도신경 / 주기도문 / 기타
-export type LibraryCategory = 'hymn' | 'reading' | 'creed' | 'lords' | 'etc'
+// 자료실 분류: 찬송가 / 교독문 / 특송 / 기도 / 광고 / 기타
+export type LibraryCategory = 'hymn' | 'reading' | 'special' | 'prayer' | 'notice' | 'etc'
 
 // 찬송가 출처: 성경책 찬송가 / 따로 올린 찬송
 export type HymnSource = 'book' | 'custom'

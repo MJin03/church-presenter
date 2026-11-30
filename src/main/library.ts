@@ -23,6 +23,13 @@ export function loadLibrary(): void {
   entries = saved.map((e) => {
     let entry = e
 
+    // 없어진 분류(사도신경·주기도문)는 기타로
+    const oldCategory = entry.category as string
+    if (oldCategory === 'creed' || oldCategory === 'lords') {
+      entry = { ...entry, category: 'etc' }
+      migrated = true
+    }
+
     // 예전에 올린 찬송가(출처 표시 없음) = 성경책 찬송가 645곡 → 출처·번호 붙이기 (한 번만)
     if (entry.category === 'hymn' && entry.source === undefined) {
       entry = { ...entry, source: 'book', number: numberOf(entry.title) }
@@ -37,7 +44,7 @@ export function loadLibrary(): void {
     return entry
   })
 
-  if (migrated) saveIndex() // 고친 내용을 저장해서 다음부턴 다시 안 고치게
+  if (migrated) saveIndex()
 }
 
 function saveIndex(): void {
