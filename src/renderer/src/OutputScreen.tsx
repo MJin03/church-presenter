@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Slide, TextSlide } from '../../shared/types'
+import type { DisplaySettings, Slide, TextSlide } from '../../shared/types'
+import { DEFAULT_DISPLAY, displayVars } from '../../shared/display'
 
 // 본문 글자 크기 범위 (화면 높이 대비 비율)
 const MAX_RATIO = 0.065 // 일반 화면 최대
-const MAX_RATIO_SPLIT = 0.055 // 분할 화면 최대 (칸이 좁아서 조금 작게)
-const MIN_RATIO = 0.03 // 최소 (이보다 작으면 뒤에서 안 보임)
+const MAX_RATIO_SPLIT = 0.055 // 분할 화면 최대
+const MIN_RATIO = 0.03 // 최소
 
 // 구절 한 칸 (장절 + 본문)
 function TextColumn({ slide }: { slide: TextSlide }): React.JSX.Element {
@@ -18,13 +19,22 @@ function TextColumn({ slide }: { slide: TextSlide }): React.JSX.Element {
 
 function OutputScreen(): React.JSX.Element {
   const [slide, setSlide] = useState<Slide | null>(null)
+  const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY)
   const containerRef = useRef<HTMLDivElement>(null)
 
+  // 구절 받기: 켜질 때 마지막 화면을 물어보고, 이후엔 새 화면이 오면 받기
   useEffect(() => {
+    window.api.getCurrentSlide().then(setSlide)
     return window.api.onSlide((s) => setSlide(s))
   }, [])
 
-  // 화면에 들어가는 가장 큰 글자 크기 찾기 (분할이면 두 칸을 같은 크기로)
+  // 화면 설정: 처음에 받아오고, 바뀌면 메인이 알려줌
+  useEffect(() => {
+    window.api.getDisplay().then(setDisplay)
+    return window.api.onDisplay(setDisplay)
+  }, [])
+
+  // 글자 크기 자동 맞춤 (설정의 배율만큼 기준을 키우거나 줄임, 분할이면 두 칸 같은 크기로)
   useLayoutEffect(() => {
     const fit = (): void => {
       const container = containerRef.current
@@ -33,10 +43,11 @@ function OutputScreen(): React.JSX.Element {
       if (texts.length === 0) return
 
       const height = window.innerHeight
-      let low = height * MIN_RATIO
-      let high = height * (texts.length > 1 ? MAX_RATIO_SPLIT : MAX_RATIO)
+      const scale = display.fontScale
+      let low = height * MIN_RATIO * Math.min(1, scale)
+      let high = height * (texts.length > 1 ? MAX_RATIO_SPLIT : MAX_RATIO) * scale
 
-      // 이진 탐색: 두 칸 모두 같은 크기로 넣어보고, 하나라도 넘치면 더 작게
+      // 이진 탐색: 들어가는 가장 큰 크기 찾기
       for (let step = 0; step < 12; step++) {
         const mid = (low + high) / 2
         texts.forEach((t) => (t.style.fontSize = `${mid}px`))
@@ -49,13 +60,16 @@ function OutputScreen(): React.JSX.Element {
     fit()
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
-  }, [slide])
+  }, [slide, display])
 
+  // 블랙(null)은 설정과 상관없이 항상 검정
   if (!slide) return <div className="output" />
+
+  const style = displayVars(display) as React.CSSProperties
 
   if (slide.kind === 'image') {
     return (
-      <div className="output output-image">
+      <div className="output output-image" style={style}>
         <img src={slide.src} alt="" />
       </div>
     )
@@ -63,7 +77,7 @@ function OutputScreen(): React.JSX.Element {
 
   if (slide.kind === 'split') {
     return (
-      <div className="output output-split" ref={containerRef}>
+      <div className="output output-split" style={style} ref={containerRef}>
         <TextColumn slide={slide.left} />
         <div className="output-divider" />
         <TextColumn slide={slide.right} />
@@ -72,7 +86,7 @@ function OutputScreen(): React.JSX.Element {
   }
 
   return (
-    <div className="output" ref={containerRef}>
+    <div className="output" style={style} ref={containerRef}>
       <TextColumn slide={slide} />
     </div>
   )

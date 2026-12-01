@@ -255,6 +255,27 @@ kbd {
   text-overflow: ellipsis;
 }
 
+/* TV 연결 상태 표시 (파스텔) */
+.app .tv-badge {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--c-etc-bg);
+  color: var(--c-etc-fg);
+}
+
+.app .tv-badge.ok {
+  background: var(--c-notice-bg); /* 연두 */
+  color: var(--c-notice-fg);
+}
+
+.app .tv-badge.warn {
+  background: var(--live-soft); /* 빨강 */
+  color: var(--live);
+}
+
 .app .settings-btn {
   padding: 7px 12px;
   font-size: 13px;

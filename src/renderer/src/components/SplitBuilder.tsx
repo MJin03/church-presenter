@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ServiceItem, SplitSlide, TextSlide } from '../../../shared/types'
+import type { DisplaySettings, ServiceItem, SplitSlide, TextSlide } from '../../../shared/types'
 import { isTextOnly, pairSplit, verseTitle } from '../split'
 import SlideCanvas from './SlideCanvas'
 import QuickBible from './QuickBible'
@@ -38,10 +38,11 @@ function SidePicker({ label, side, items, onChange }: SideProps): React.JSX.Elem
   // 빠른 성경에서 범위를 고르면 '창 19:24-26' 같은 글자로 만들어 불러오기
   const pickRange = (abbr: string, chapter: number, start: number, end: number): void => {
     const q = start === end ? `${abbr} ${chapter}:${start}` : `${abbr} ${chapter}:${start}-${end}`
-    setQuery(q) // 검색 탭에도 같은 글자가 보이게
+    setQuery(q)
     loadQuery(q)
   }
 
+  // 예배 순서에 있는 성경 본문에서 고르기
   const bibleItems = items.filter((it) => it.kind === 'bible' && isTextOnly(it.slides))
   const pickItem = (id: string): void => {
     const item = bibleItems.find((it) => it.id === id)
@@ -103,11 +104,12 @@ function SidePicker({ label, side, items, onChange }: SideProps): React.JSX.Elem
 
 type Props = {
   items: ServiceItem[]
+  display?: DisplaySettings // 화면 설정 (미리보기에 적용)
   onCancel: () => void
   onDone: (title: string, slides: SplitSlide[], goLive: boolean) => void
 }
 
-function SplitBuilder({ items, onCancel, onDone }: Props): React.JSX.Element {
+function SplitBuilder({ items, display, onCancel, onDone }: Props): React.JSX.Element {
   const [left, setLeft] = useState<Side | null>(null)
   const [right, setRight] = useState<Side | null>(null)
   const [page, setPage] = useState(0)
@@ -152,7 +154,7 @@ function SplitBuilder({ items, onCancel, onDone }: Props): React.JSX.Element {
 
       <div className="center-canvas">
         {preview ? (
-          <SlideCanvas slide={preview} />
+          <SlideCanvas slide={preview} display={display} />
         ) : (
           <div className="canvas canvas-end">왼쪽과 오른쪽 구절을 고르면 여기에 미리 보여요</div>
         )}

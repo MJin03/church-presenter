@@ -13,13 +13,15 @@ import {
   loadService,
   deleteService
 } from './services'
-import type { LibraryCategory, ServiceFile, Slide } from '../shared/types'
+import { loadDisplay, getDisplay, setDisplay } from './settings'
+import type { DisplaySettings, LibraryCategory, ServiceFile, Slide, TvStatus } from '../shared/types'
 
 // library:// 주소를 '안전한 정식 주소'로 등록 (반드시 app 준비 전에!)
 protocol.registerSchemesAsPrivileged([
   { scheme: 'library', privileges: { standard: true, secure: true, supportFetchAPI: true } }
 ])
 
+// 창에 React 화면 불러오기 ('' = 조작 화면, 'output' = 송출 화면)
 function loadRenderer(win: BrowserWindow, hash = ''): void {
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#${hash}`)
@@ -28,19 +30,60 @@ function loadRenderer(win: BrowserWindow, hash = ''): void {
   }
 }
 
-let outputWindow: BrowserWindow | null = null
+let mainWindow: BrowserWindow | null = null // 조작 창
+let outputWindow: BrowserWindow | null = null // 송출 창
+let lastSlide: Slide | null = null // 마지막으로 송출한 화면 (송출 창을 다시 열 때 복원용)
+
+// 창이 '있고' + '아직 살아 있는지' (닫혀서 부서진 창은 만지면 안 됨)
+const isAlive = (win: BrowserWindow | null): win is BrowserWindow => !!win && !win.isDestroyed()
+
+// ---------- TV(외부 모니터) ----------
+
+// 기본 모니터(노트북)가 아닌 첫 번째 화면 = TV
+function findTv(): Electron.Display | undefined {
+  const primary = screen.getPrimaryDisplay()
+  return screen.getAllDisplays().find((d) => d.id !== primary.id)
+}
+
+function tvStatus(): TvStatus {
+  const tv = findTv()
+  return {
+    connected: !!tv,
+    // size는 화면 배율이 적용된 크기라, 배율(scaleFactor)을 곱해야 실제 해상도
+    width: tv ? Math.round(tv.size.width * tv.scaleFactor) : 0,
+    height: tv ? Math.round(tv.size.height * tv.scaleFactor) : 0,
+    outputOpen: isAlive(outputWindow)
+  }
+}
+
+// 조작 창에 지금 TV 상태 알리기 (창이 살아 있을 때만)
+function sendTvStatus(): void {
+  if (isAlive(mainWindow)) {
+    mainWindow.webContents.send('tv-status', tvStatus())
+  }
+}
+
+// 송출 창을 알맞은 자리로: TV가 있으면 TV에 전체화면, 없으면 노트북에 작은 창
+function placeOutputWindow(): void {
+  if (isAlive(outputWindow)) {
+    const tv = findTv()
+    outputWindow.setFullScreen(false) // 옮기기 전에 전체화면부터 풀기
+    if (tv) {
+      outputWindow.setBounds(tv.bounds)
+      outputWindow.setFullScreen(true)
+    } else {
+      const area = screen.getPrimaryDisplay().workArea
+      outputWindow.setBounds({ x: area.x + 40, y: area.y + 40, width: 960, height: 540 })
+    }
+  }
+  sendTvStatus()
+}
 
 function createOutputWindow(): void {
-  const primary = screen.getPrimaryDisplay()
-  const external = screen.getAllDisplays().find((d) => d.id !== primary.id)
-  const target = external ?? primary
-
-  outputWindow = new BrowserWindow({
-    x: target.bounds.x,
-    y: target.bounds.y,
-    width: external ? target.bounds.width : 960,
-    height: external ? target.bounds.height : 540,
-    fullscreen: !!external,
+  const win = new BrowserWindow({
+    width: 960,
+    height: 540,
+    show: false, // 자리 잡은 뒤에 보여주기
     backgroundColor: '#000000',
     autoHideMenuBar: true,
     title: '송출 화면',
@@ -49,15 +92,24 @@ function createOutputWindow(): void {
       sandbox: false
     }
   })
+  outputWindow = win
 
-  loadRenderer(outputWindow, 'output')
-  outputWindow.on('closed', () => {
-    outputWindow = null
+  loadRenderer(win, 'output')
+
+  win.once('ready-to-show', () => {
+    placeOutputWindow()
+    if (isAlive(win)) win.show()
+  })
+
+  win.on('closed', () => {
+    // 지금 닫힌 창이 '현재 송출 창'일 때만 비우기 (새로 연 창을 잘못 지우지 않게)
+    if (outputWindow === win) outputWindow = null
+    sendTvStatus() // "송출 창 닫힘"을 조작 창에 알리기
   })
 }
 
 function createWindow(): void {
-  const mainWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 1200,
@@ -71,18 +123,23 @@ function createWindow(): void {
       sandbox: false
     }
   })
+  mainWindow = win
 
-  mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
+  win.on('ready-to-show', () => {
+    win.show()
   })
-  mainWindow.on('closed', () => app.quit())
 
-  mainWindow.webContents.setWindowOpenHandler((details) => {
+  win.on('closed', () => {
+    mainWindow = null // 부서진 창을 더 이상 가리키지 않게
+    app.quit() // 조작 창을 닫으면 프로그램 종료
+  })
+
+  win.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
   })
 
-  loadRenderer(mainWindow)
+  loadRenderer(win)
 }
 
 app.whenReady().then(() => {
@@ -97,10 +154,30 @@ app.whenReady().then(() => {
   loadLibrary()
   registerLibraryProtocol()
   initServices()
+  loadDisplay()
 
   // ---- 송출 ----
   ipcMain.on('show-slide', (_event, slide: Slide | null) => {
-    outputWindow?.webContents.send('slide', slide)
+    lastSlide = slide // 기억해두기
+    if (isAlive(outputWindow)) outputWindow.webContents.send('slide', slide)
+  })
+  // 송출 창이 켜질 때 "지금 뭐 띄워야 해?"
+  ipcMain.handle('slide-get', () => lastSlide)
+
+  // ---- 화면 설정 ----
+  ipcMain.handle('display-get', () => getDisplay())
+  ipcMain.on('display-set', (_event, next: DisplaySettings) => {
+    const saved = setDisplay(next) // 검사 + 저장
+    if (isAlive(outputWindow)) outputWindow.webContents.send('display', saved) // 송출 창에 바로 알리기
+  })
+
+  // ---- TV 연결 상태 ----
+  ipcMain.handle('tv-status-get', () => tvStatus())
+  // 상태 표시를 눌렀을 때: 송출 창이 닫혔으면 다시 열고, 아니면 TV 다시 찾기
+  ipcMain.handle('tv-refresh', () => {
+    if (!isAlive(outputWindow)) createOutputWindow()
+    else placeOutputWindow()
+    return tvStatus()
   })
 
   // ---- 성경 ----
@@ -120,7 +197,7 @@ app.whenReady().then(() => {
 
     // 성경책 찬송가 645곡은 고정 → 새로 올리는 건 항상 '따로 올린 찬송'
     return importFiles(pick.filePaths, category, 'custom', (done, total, title) => {
-      event.sender.send('import-progress', { done, total, title })
+      if (!event.sender.isDestroyed()) event.sender.send('import-progress', { done, total, title })
     })
   })
 
@@ -134,6 +211,11 @@ app.whenReady().then(() => {
 
   createWindow()
   createOutputWindow()
+
+  // ---- 모니터 변화 감지 ----
+  screen.on('display-added', placeOutputWindow) // TV를 꽂으면 → 송출 창을 TV로
+  screen.on('display-removed', placeOutputWindow) // TV를 빼면 → 노트북으로
+  screen.on('display-metrics-changed', sendTvStatus) // 해상도가 바뀌면 → 표시만 갱신
 
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

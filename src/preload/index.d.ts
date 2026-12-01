@@ -1,6 +1,7 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 import type {
   BibleBookInfo,
+  DisplaySettings,
   ImportProgress,
   ImportResult,
   LibraryCategory,
@@ -8,6 +9,7 @@ import type {
   ServiceFile,
   ServiceYear,
   Slide,
+  TvStatus,
   VerseResult
 } from '../shared/types'
 
@@ -17,7 +19,16 @@ declare global {
     api: {
       // 송출
       showSlide: (slide: Slide | null) => void
+      getCurrentSlide: () => Promise<Slide | null>
       onSlide: (callback: (slide: Slide | null) => void) => () => void
+      // 화면 설정
+      getDisplay: () => Promise<DisplaySettings>
+      setDisplay: (settings: DisplaySettings) => void
+      onDisplay: (callback: (settings: DisplaySettings) => void) => () => void
+      // TV 연결 상태
+      getTvStatus: () => Promise<TvStatus>
+      refreshTv: () => Promise<TvStatus>
+      onTvStatus: (callback: (status: TvStatus) => void) => () => void
       // 성경
       getVerses: (query: string) => Promise<VerseResult>
       getBibleStructure: () => Promise<BibleBookInfo[]>

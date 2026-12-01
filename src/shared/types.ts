@@ -19,8 +19,8 @@ export type ImageSlide = {
 export type SplitSlide = {
   kind: 'split'
   ref: string // 표시용 이름 (예: '창 19:24 / 마 10:15')
-  left: TextSlide // 왼쪽 구절
-  right: TextSlide // 오른쪽 구절
+  left: TextSlide
+  right: TextSlide
 }
 
 export type Slide = TextSlide | ImageSlide | SplitSlide
@@ -30,7 +30,6 @@ export type VerseResult = { ok: true; slides: TextSlide[] } | { ok: false; error
 
 // ---------- 빠른 성경 ----------
 
-// 책 하나의 구조 (빠른 성경 버튼용)
 export type BibleBookInfo = {
   id: number // 1~66
   name: string // '창세기'
@@ -46,24 +45,21 @@ export type LibraryCategory = 'hymn' | 'reading' | 'special' | 'prayer' | 'notic
 // 찬송가 출처: 성경책 찬송가 / 따로 올린 찬송
 export type HymnSource = 'book' | 'custom'
 
-// 자료실 항목 하나 (PPT 하나 또는 사진 묶음)
 export type LibraryEntry = {
   id: string
   category: LibraryCategory
   title: string
   pageCount: number
-  verses?: (number | null)[] // 장마다 몇 절인지 (찬송가만, 모르면 null)
+  verses?: (number | null)[] // 장마다 몇 절인지 (찬송가만)
   source?: HymnSource // 찬송가만: 성경책 / 따로 올린
-  number?: number // 성경책 찬송가·교독문 번호 (파일 이름에서 찾음)
+  number?: number // 성경책 찬송가·교독문 번호
 }
 
-// 가져오기 결과
 export type ImportResult = {
   imported: LibraryEntry[]
   failed: { file: string; error: string }[]
 }
 
-// 가져오기 진행 상황
 export type ImportProgress = { done: number; total: number; title: string }
 
 // ---------- 예배 순서 ----------
@@ -86,3 +82,20 @@ export type ServiceFile = {
 export type ServiceSummary = { date: string; name: string; count: number }
 export type ServiceMonth = { month: string; services: ServiceSummary[] }
 export type ServiceYear = { year: string; months: ServiceMonth[] }
+
+// ---------- 화면 설정 ----------
+
+export type DisplaySettings = {
+  background: string // 배경색 '#000000'
+  textColor: string // 'auto'(자동) 또는 '#ffffff' 같은 색
+  fontScale: number // 글자 크기 배율 (1 = 기본, 0.6 ~ 1.6)
+}
+
+// ---------- TV 연결 상태 ----------
+
+export type TvStatus = {
+  connected: boolean // TV(외부 모니터)가 연결돼 있는지
+  width: number // TV 해상도 (실제 픽셀)
+  height: number
+  outputOpen: boolean // 송출 창이 열려 있는지
+}

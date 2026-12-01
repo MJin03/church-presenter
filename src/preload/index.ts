@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type {
   BibleBookInfo,
+  DisplaySettings,
   ImportProgress,
   ImportResult,
   LibraryCategory,
@@ -9,16 +10,36 @@ import type {
   ServiceFile,
   ServiceYear,
   Slide,
+  TvStatus,
   VerseResult
 } from '../shared/types'
 
 const api = {
   // ---- 송출 ----
   showSlide: (slide: Slide | null): void => ipcRenderer.send('show-slide', slide),
+  getCurrentSlide: (): Promise<Slide | null> => ipcRenderer.invoke('slide-get'),
   onSlide: (callback: (slide: Slide | null) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, slide: Slide | null): void => callback(slide)
     ipcRenderer.on('slide', listener)
     return () => ipcRenderer.removeListener('slide', listener)
+  },
+
+  // ---- 화면 설정 ----
+  getDisplay: (): Promise<DisplaySettings> => ipcRenderer.invoke('display-get'),
+  setDisplay: (settings: DisplaySettings): void => ipcRenderer.send('display-set', settings),
+  onDisplay: (callback: (settings: DisplaySettings) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, s: DisplaySettings): void => callback(s)
+    ipcRenderer.on('display', listener)
+    return () => ipcRenderer.removeListener('display', listener)
+  },
+
+  // ---- TV 연결 상태 ----
+  getTvStatus: (): Promise<TvStatus> => ipcRenderer.invoke('tv-status-get'),
+  refreshTv: (): Promise<TvStatus> => ipcRenderer.invoke('tv-refresh'),
+  onTvStatus: (callback: (status: TvStatus) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, s: TvStatus): void => callback(s)
+    ipcRenderer.on('tv-status', listener)
+    return () => ipcRenderer.removeListener('tv-status', listener)
   },
 
   // ---- 성경 ----
