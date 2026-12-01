@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DisplaySettings, Slide, TextSlide } from '../../shared/types'
 import { DEFAULT_DISPLAY, displayVars } from '../../shared/display'
+import CustomSlideView from './components/CustomSlideView'
 
 // 본문 글자 크기 범위 (화면 높이 대비 비율)
 const MAX_RATIO = 0.065 // 일반 화면 최대
@@ -71,6 +72,15 @@ function OutputScreen(): React.JSX.Element {
     return (
       <div className="output output-image" style={style}>
         <img src={slide.src} alt="" />
+      </div>
+    )
+  }
+
+  // 직접 만든 슬라이드: 16:9 무대에 그대로 (화면 설정 색은 안 씀)
+  if (slide.kind === 'custom') {
+    return (
+      <div className="output output-custom">
+        <CustomSlideView slide={slide} />
       </div>
     )
   }

@@ -1,4 +1,4 @@
-import { app, nativeImage, net, protocol } from 'electron'
+import { app, dialog, nativeImage, net, protocol } from 'electron'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,6 +9,7 @@ import type { HymnSource, ImportResult, LibraryCategory, LibraryEntry } from '..
 // 자료실 위치: C:\Users\이름\AppData\Roaming\(프로그램)\library
 const libraryDir = (): string => join(app.getPath('userData'), 'library')
 const indexFile = (): string => join(libraryDir(), 'library.json')
+const backgroundsDir = (): string => join(app.getPath('userData'), 'backgrounds')
 // 설치본에선 압축(app.asar) 밖에 풀린 파일을 써야 PowerShell이 읽을 수 있어요
 const scriptPath = (): string =>
   join(app.getAppPath(), 'resources', 'scripts', 'ppt-to-png.ps1').replace('app.asar', 'app.asar.unpacked')
@@ -60,19 +61,46 @@ export function removeEntry(id: string): void {
 
 // ---------- 이미지 주소 (library://) ----------
 
+// library://page/아이디/번호 → 자료실 이미지, library://bg/아이디 → 배경 이미지
 export function registerLibraryProtocol(): void {
   protocol.handle('library', (request) => {
     const { hostname, pathname } = new URL(request.url)
-    const [id, page] = pathname.split('/').filter(Boolean)
+    const [first, page] = pathname.split('/').filter(Boolean)
 
-    const valid = hostname === 'page' && entries.some((e) => e.id === id) && /^\d+$/.test(page ?? '')
+    // 배경 이미지: 영문 소문자·숫자·하이픈 이름만 허락 (다른 폴더 엿보기 방지)
+    if (hostname === 'bg') {
+      const file = join(backgroundsDir(), `${first}.jpg`)
+      if (!/^[a-z0-9-]+$/.test(first ?? '') || !existsSync(file)) return new Response('not found', { status: 404 })
+      return net.fetch(pathToFileURL(file).toString())
+    }
+
+    // 자료실 이미지
+    const valid = hostname === 'page' && entries.some((e) => e.id === first) && /^\d+$/.test(page ?? '')
     if (!valid) return new Response('not found', { status: 404 })
 
-    // 새 자료는 jpg, 예전에 올린 자료는 png
-    const jpg = join(libraryDir(), id, `${page}.jpg`)
-    const file = existsSync(jpg) ? jpg : join(libraryDir(), id, `${page}.png`)
+    const jpg = join(libraryDir(), first, `${page}.jpg`)
+    const file = existsSync(jpg) ? jpg : join(libraryDir(), first, `${page}.png`)
     return net.fetch(pathToFileURL(file).toString())
   })
+}
+
+// 배경 이미지 고르기 → 데이터 폴더에 JPG로 복사 → 주소 돌려주기 (취소하면 null)
+export async function pickBackground(): Promise<string | null> {
+  const pick = await dialog.showOpenDialog({
+    title: '배경 이미지 선택',
+    properties: ['openFile'],
+    filters: [{ name: '이미지', extensions: ['png', 'jpg', 'jpeg'] }]
+  })
+  if (pick.canceled || !pick.filePaths[0]) return null
+
+  let image = nativeImage.createFromPath(pick.filePaths[0])
+  if (image.isEmpty()) throw new Error('이미지를 열 수 없어요')
+  if (image.getSize().width > 1920) image = image.resize({ width: 1920 }) // 너무 큰 사진은 TV 크기로 줄이기
+
+  mkdirSync(backgroundsDir(), { recursive: true })
+  const id = `bg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  writeFileSync(join(backgroundsDir(), `${id}.jpg`), image.toJPEG(90))
+  return `library://bg/${id}`
 }
 
 // ---------- 슬라이드 글자 읽기 · 절 찾기 ----------

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type {
+  CustomSlide,
   DisplaySettings,
   LibraryEntry,
   ServiceFile,
@@ -22,12 +23,12 @@ import QuickBible from './components/QuickBible'
 import SplitBuilder from './components/SplitBuilder'
 import DisplaySettingsModal from './components/DisplaySettingsModal'
 import TvBadge from './components/TvBadge'
+import SlideEditor, { type EditorKind } from './components/SlideEditor'
 
 type Theme = 'light' | 'dark'
 
 const newId = (): string => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
-// 지난번 테마 불러오기 (localStorage = 브라우저가 기억해주는 작은 저장 공간)
 const loadTheme = (): Theme => {
   try {
     return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
@@ -36,6 +37,9 @@ const loadTheme = (): Theme => {
   }
 }
 
+// 직접 만든 슬라이드로 된 항목인지
+const isCustomItem = (item: ServiceItem | undefined): boolean => item?.slides[0]?.kind === 'custom'
+
 function App(): React.JSX.Element {
   // ---- 화면 테마 ----
   const [theme, setTheme] = useState<Theme>(loadTheme)
@@ -43,14 +47,16 @@ function App(): React.JSX.Element {
   // ---- 예배 정보 ----
   const [serviceName, setServiceName] = useState(defaultServiceName(todayISO()))
   const [serviceDate, setServiceDate] = useState(todayISO())
-  const [restored, setRestored] = useState(false) // 자동 저장본 복구가 끝났는지
+  const [restored, setRestored] = useState(false)
   const [saveStatus, setSaveStatus] = useState('')
 
   // ---- 열려 있는 창 ----
-  const [browserOpen, setBrowserOpen] = useState(false) // 불러오기 창
-  const [libraryOpen, setLibraryOpen] = useState(false) // 자료실 창
-  const [splitOpen, setSplitOpen] = useState(false) // 분할 작업 화면
-  const [settingsOpen, setSettingsOpen] = useState(false) // 화면 설정 창
+  const [browserOpen, setBrowserOpen] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const [splitOpen, setSplitOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [editorOpen, setEditorOpen] = useState(false) // 슬라이드 만들기 창
+  const [editing, setEditing] = useState<ServiceItem | null>(null) // 편집 중인 항목 (새로 만들면 null)
 
   // ---- 화면 설정 · TV ----
   const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY)
@@ -59,27 +65,26 @@ function App(): React.JSX.Element {
   // ---- 순서 · 송출 ----
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<ServiceItem[]>([])
-  const [activeId, setActiveId] = useState<string | null>(null) // 고른 항목
-  const [index, setIndex] = useState(0) // 고른 항목 안에서 지금 위치
-  const [started, setStarted] = useState(false) // 고른 항목을 송출 시작했는지
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [index, setIndex] = useState(0)
+  const [started, setStarted] = useState(false)
   const [error, setError] = useState('')
-  const [live, setLive] = useState<Slide | null>(null) // 지금 TV 화면
-  const [liveItemId, setLiveItemId] = useState<string | null>(null) // TV에 나가는 항목
-  const [liveIndex, setLiveIndex] = useState(0) // 그 항목에서 몇 번째 장
+  const [live, setLive] = useState<Slide | null>(null)
+  const [liveItemId, setLiveItemId] = useState<string | null>(null)
+  const [liveIndex, setLiveIndex] = useState(0)
   const [blackout, setBlackout] = useState(false)
-  const [jump, setJump] = useState('') // 입력 중인 숫자 (바로 이동)
+  const [jump, setJump] = useState('')
   const jumpTimer = useRef<number | null>(null)
 
   const activeItem = items.find((it) => it.id === activeId)
   const liveItem = items.find((it) => it.id === liveItemId)
   const slides = activeItem ? activeItem.slides : []
-  const modalOpen = browserOpen || libraryOpen || settingsOpen // 창이 열려 있으면 송출 단축키 끄기
+  const modalOpen = browserOpen || libraryOpen || settingsOpen || editorOpen
 
   // ---------- 테마 · 화면 설정 · TV ----------
 
-  // 테마가 바뀌면 화면 전체에 적용 + 기억
   useEffect(() => {
-    document.documentElement.dataset.theme = theme // <html data-theme="dark">
+    document.documentElement.dataset.theme = theme
     try {
       localStorage.setItem('theme', theme)
     } catch {
@@ -87,31 +92,26 @@ function App(): React.JSX.Element {
     }
   }, [theme])
 
-  // 화면 설정 불러오기
   useEffect(() => {
     window.api.getDisplay().then(setDisplay)
   }, [])
 
-  // 화면 설정 바꾸기: 화면에 바로 반영 + 메인에 저장 (메인이 TV에도 알려줌)
   const updateDisplay = (next: DisplaySettings): void => {
     setDisplay(next)
     window.api.setDisplay(next)
   }
 
-  // TV 상태: 처음에 물어보고, 바뀌면 메인이 알려줌
   useEffect(() => {
     window.api.getTvStatus().then(setTv)
     return window.api.onTvStatus(setTv)
   }, [])
 
-  // 상태 표시를 누르면: TV 다시 찾기 (송출 창이 닫혔으면 다시 열기)
   const refreshTv = async (): Promise<void> => setTv(await window.api.refreshTv())
 
   // ---------- 저장 · 불러오기 ----------
 
   const currentService = (): ServiceFile => ({ version: 1, name: serviceName, date: serviceDate, items })
 
-  // 처음 한 번: 자동 저장본 복구
   useEffect(() => {
     window.api
       .loadAutosave()
@@ -126,13 +126,11 @@ function App(): React.JSX.Element {
       .finally(() => setRestored(true))
   }, [])
 
-  // 순서·이름·날짜가 바뀔 때마다 자동 저장 (복구가 끝난 뒤부터!)
   useEffect(() => {
     if (!restored) return
     window.api.autosaveService({ version: 1, name: serviceName, date: serviceDate, items })
   }, [items, serviceName, serviceDate, restored])
 
-  // 불러온 예배로 화면 상태 정리 (TV는 그대로)
   const applyService = (data: ServiceFile): void => {
     setItems(data.items)
     setServiceName(data.name)
@@ -150,7 +148,6 @@ function App(): React.JSX.Element {
     setSaveStatus('새 예배를 시작했어요')
   }
 
-  // 날짜 변경: 이름이 기본 이름 그대로면 새 날짜의 요일에 맞게 같이 바꾸기
   const changeDate = (date: string): void => {
     if (serviceName === defaultServiceName(serviceDate)) setServiceName(defaultServiceName(date))
     setServiceDate(date)
@@ -176,7 +173,7 @@ function App(): React.JSX.Element {
     }
   }
 
-  // ---------- 순서 편집 ----------
+  // ---------- 송출 ----------
 
   const clearJump = (): void => {
     if (jumpTimer.current) window.clearTimeout(jumpTimer.current)
@@ -184,21 +181,74 @@ function App(): React.JSX.Element {
     setJump('')
   }
 
-  // 순서 항목 고르기: TV는 그대로 (송출 중인 항목으로 돌아오면 보던 위치 그대로)
-  const select = (id: string): void => {
-    setActiveId(id)
-    clearJump()
-    if (id === liveItemId && live) {
-      setIndex(liveIndex)
-      setStarted(true)
+  const showFrom = (item: ServiceItem, i: number): void => {
+    const slide = item.slides[i]
+    if (!slide) return
+    setActiveId(item.id)
+    setIndex(i)
+    setStarted(true)
+    setLive(slide)
+    setLiveItemId(item.id)
+    setLiveIndex(i)
+    setBlackout(false)
+    window.api.showSlide(slide)
+  }
+
+  const show = (i: number): void => {
+    if (activeItem) showFrom(activeItem, i)
+  }
+
+  const next = (): void => show(started ? Math.min(index + 1, slides.length - 1) : index)
+  const prev = (): void => show(started ? Math.max(index - 1, 0) : index)
+
+  const pressDigit = (digit: string): void => {
+    const buffer = (jump + digit).slice(0, 3)
+    const n = Number(buffer)
+    if (jumpTimer.current) window.clearTimeout(jumpTimer.current)
+
+    const go = (): void => {
+      clearJump()
+      if (n >= 1 && n <= slides.length) show(n - 1)
+    }
+
+    const canGrow = Number(buffer + '0') <= slides.length
+    if (!canGrow) {
+      go()
+      return
+    }
+    setJump(buffer)
+    jumpTimer.current = window.setTimeout(go, 700)
+  }
+
+  const toggleBlackout = (): void => {
+    if (blackout) {
+      setBlackout(false)
+      window.api.showSlide(live)
     } else {
-      setIndex(0)
-      setStarted(false)
+      setBlackout(true)
+      window.api.showSlide(null)
     }
   }
 
-  // 순서 맨 끝에 항목 붙이고 바로 고르기
+  // ---------- 순서 편집 ----------
+
+  // 순서 항목 고르기 = 바로 송출 (송출 중이던 항목으로 돌아오면 보던 장부터)
+  const selectAndShow = (id: string): void => {
+    const item = items.find((it) => it.id === id)
+    if (!item) return
+    clearJump()
+    showFrom(item, id === liveItemId ? liveIndex : 0)
+  }
+
+  // 추가 = 예배 순서 맨 끝에 붙이고 첫 장을 바로 TV로
   const appendItem = (item: ServiceItem): void => {
+    setItems((prev) => [...prev, item])
+    clearJump()
+    showFrom(item, 0)
+  }
+
+  // 추가만 (TV는 그대로) — 분할·슬라이드 만들기의 '예배 순서에 추가' 버튼용
+  const addOnly = (item: ServiceItem): void => {
     setItems((prev) => [...prev, item])
     setActiveId(item.id)
     setIndex(0)
@@ -206,7 +256,6 @@ function App(): React.JSX.Element {
     clearJump()
   }
 
-  // 성경 본문 추가: '창 1:1-5' 하나, 또는 '창 19:24 / 마 10:15' 분할 (빠른 방법)
   const addBible = async (): Promise<void> => {
     const parts = query
       .split('/')
@@ -219,7 +268,6 @@ function App(): React.JSX.Element {
     }
 
     try {
-      // 구절들을 동시에 요청하고 전부 올 때까지 기다리기
       const results = await Promise.all(parts.map((p) => window.api.getVerses(p)))
       const lists: TextSlide[][] = []
       for (const result of results) {
@@ -244,7 +292,7 @@ function App(): React.JSX.Element {
     }
   }
 
-  // 자료실 항목(PPT·사진) 추가: 장마다 이미지 슬라이드 + 절 표시
+  // 자료실 항목 추가: 제목은 파일 이름 그대로
   const addLibrary = (entry: LibraryEntry): void => {
     const pages = Array.from({ length: entry.pageCount }, (_, i): Slide => {
       const verse = entry.verses?.[i]
@@ -255,18 +303,7 @@ function App(): React.JSX.Element {
         label: verse ? `${verse}절` : undefined
       }
     })
-
-    // 번호가 있는 자료(성경책 찬송가·교독문)는 번호를 제목 앞에
-    // 제목이 숫자뿐이면 '23번', 아니면 '529장 온유한 주님의 음성'
-    const unit = entry.category === 'reading' ? '번' : '장'
-    const numbered = entry.number !== undefined && (entry.source === 'book' || entry.category === 'reading')
-    let title = entry.title
-    if (numbered) {
-      const num = `${entry.number}${unit}`
-      title = entry.title.trim() === String(entry.number) ? num : `${num} ${entry.title}`
-    }
-
-    appendItem({ id: newId(), kind: entry.category, title, slides: pages })
+    appendItem({ id: newId(), kind: entry.category, title: entry.title, slides: pages })
   }
 
   const removeItem = (id: string): void => {
@@ -274,83 +311,25 @@ function App(): React.JSX.Element {
     if (id === activeId) setActiveId(null)
   }
 
-  // 끌어서 놓은 자리로 옮기기
   const reorderItem = (id: string, toIndex: number): void => {
     setItems((prev) => {
       const from = prev.findIndex((it) => it.id === id)
       if (from < 0) return prev
       const copy = [...prev]
       const [moved] = copy.splice(from, 1)
-      const target = from < toIndex ? toIndex - 1 : toIndex // 앞에서 하나 빠지면 한 칸 당겨짐
+      const target = from < toIndex ? toIndex - 1 : toIndex
       copy.splice(target, 0, moved)
       return copy
     })
   }
 
-  // ↑/↓: 이전/다음 순서 항목으로
   const selectSibling = (dir: -1 | 1): void => {
     if (items.length === 0) return
     const i = items.findIndex((it) => it.id === activeId)
     const j = i < 0 ? 0 : Math.min(Math.max(i + dir, 0), items.length - 1)
-    select(items[j].id)
+    selectAndShow(items[j].id)
   }
 
-  // ---------- 송출 ----------
-
-  // 어떤 항목의 i번째 장을 TV로 (항목을 직접 받아서, 방금 만든 항목도 바로 송출 가능)
-  const showFrom = (item: ServiceItem, i: number): void => {
-    const slide = item.slides[i]
-    if (!slide) return
-    setActiveId(item.id)
-    setIndex(i)
-    setStarted(true)
-    setLive(slide)
-    setLiveItemId(item.id)
-    setLiveIndex(i)
-    setBlackout(false)
-    window.api.showSlide(slide)
-  }
-
-  const show = (i: number): void => {
-    if (activeItem) showFrom(activeItem, i)
-  }
-
-  // 시작 전이면 지금 장부터, 시작했으면 다음/이전 장으로
-  const next = (): void => show(started ? Math.min(index + 1, slides.length - 1) : index)
-  const prev = (): void => show(started ? Math.max(index - 1, 0) : index)
-
-  // 숫자 누르면 이동: 더 붙을 수 없으면 즉시, 붙을 수 있으면 0.7초 기다렸다가
-  const pressDigit = (digit: string): void => {
-    const buffer = (jump + digit).slice(0, 3)
-    const n = Number(buffer)
-    if (jumpTimer.current) window.clearTimeout(jumpTimer.current)
-
-    const go = (): void => {
-      clearJump()
-      if (n >= 1 && n <= slides.length) show(n - 1)
-    }
-
-    const canGrow = Number(buffer + '0') <= slides.length
-    if (!canGrow) {
-      go()
-      return
-    }
-    setJump(buffer)
-    jumpTimer.current = window.setTimeout(go, 700)
-  }
-
-  // 블랙 화면 켜기/끄기 (끄면 마지막 화면으로 복귀)
-  const toggleBlackout = (): void => {
-    if (blackout) {
-      setBlackout(false)
-      window.api.showSlide(live)
-    } else {
-      setBlackout(true)
-      window.api.showSlide(null)
-    }
-  }
-
-  // 빠른 성경: 그 장을 예배 순서에 넣고(이미 있으면 재사용) 고른 절을 바로 TV로
   const quickShow = async (abbr: string, chapter: number, verse: number): Promise<void> => {
     const title = `${abbr} ${chapter}장`
     let item = items.find((it) => it.kind === 'bible' && it.title === title)
@@ -367,17 +346,47 @@ function App(): React.JSX.Element {
     showFrom(item, verse - 1)
   }
 
-  // 분할 작업 화면 완료: 예배 순서에 넣고, 원하면 바로 송출 → 원래 화면으로 복귀
   const finishSplit = (title: string, splitSlides: SplitSlide[], goLive: boolean): void => {
     const item: ServiceItem = { id: newId(), kind: 'bible', title, slides: splitSlides }
     setSplitOpen(false)
-    if (goLive) {
-      setItems((prev) => [...prev, item])
-      showFrom(item, 0)
-    } else {
-      appendItem(item)
-    }
+    if (goLive) appendItem(item)
+    else addOnly(item)
   }
+
+  // ---------- 슬라이드 만들기 ----------
+
+  // 새로 만들기 (item 없음) 또는 편집 (item 있음)
+  const openEditor = (item: ServiceItem | null): void => {
+    setEditing(item)
+    setEditorOpen(true)
+  }
+
+  const finishEditor = (title: string, kind: EditorKind, customSlides: CustomSlide[], goLive: boolean): void => {
+    setEditorOpen(false)
+
+    // 편집: 같은 자리에서 내용만 바꾸기
+    if (editing) {
+      const updated: ServiceItem = { ...editing, title, kind, slides: customSlides }
+      setItems((prev) => prev.map((it) => (it.id === editing.id ? updated : it)))
+      setEditing(null)
+      if (goLive) showFrom(updated, 0)
+      return
+    }
+
+    // 새로 만들기
+    const item: ServiceItem = { id: newId(), kind, title, slides: customSlides }
+    if (goLive) appendItem(item)
+    else addOnly(item)
+  }
+
+  const editorInitial =
+    editing && isCustomItem(editing)
+      ? {
+          title: editing.title,
+          kind: editing.kind as EditorKind,
+          slides: editing.slides.filter((s): s is CustomSlide => s.kind === 'custom')
+        }
+      : undefined
 
   // ---------- 키보드 ----------
 
@@ -385,9 +394,8 @@ function App(): React.JSX.Element {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (modalOpen) return
       const tag = (e.target as HTMLElement).tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return // 입력 중엔 무시
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
 
-      // B: 블랙 (한글 모드여도 되게 e.code로)
       if (e.code === 'KeyB') {
         e.preventDefault()
         toggleBlackout()
@@ -432,13 +440,11 @@ function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [modalOpen, slides, index, jump, next, prev, show, pressDigit, toggleBlackout, selectSibling])
 
-  // 다음에 나갈 화면 (시작 전이면 첫 장)
   const upcoming = started ? slides[index + 1] : slides[index]
 
-  // 오른쪽 '다음' 칸의 상태 글자
   let nextInfo = ''
   if (activeItem) {
-    if (!started) nextInfo = '대기 · Space로 시작'
+    if (!started) nextInfo = '→ 또는 Space로 송출'
     else nextInfo = upcoming ? `${index + 2} / ${slides.length}` : '마지막'
   }
 
@@ -499,28 +505,26 @@ function App(): React.JSX.Element {
             분할 화면
           </button>
         </div>
+        <button className="open-editor" onClick={() => openEditor(null)}>
+          ✎ 슬라이드 만들기 (소식 · 기도 · 특송)
+        </button>
 
         <OrderList
           items={items}
           activeId={activeId}
           liveItemId={liveItemId}
-          onSelect={select}
+          onSelect={selectAndShow}
           onRemove={removeItem}
           onReorder={reorderItem}
         />
 
-        <p className="panel-hint">드래그로 순서 변경 · ↑↓ 항목 이동</p>
+        <p className="panel-hint">클릭·↑↓ = 바로 송출 · 끌어서 순서 변경</p>
       </aside>
 
       {/* ========== 가운데: 지금 TV 화면 (또는 분할 작업 화면) ========== */}
       <section className={splitOpen ? 'center panel' : 'center panel live-view'}>
         {splitOpen ? (
-          <SplitBuilder
-            items={items}
-            display={display}
-            onCancel={() => setSplitOpen(false)}
-            onDone={finishSplit}
-          />
+          <SplitBuilder display={display} onCancel={() => setSplitOpen(false)} onDone={finishSplit} />
         ) : (
           <>
             <div className="center-head">
@@ -547,13 +551,19 @@ function App(): React.JSX.Element {
                 ◀ 이전 <kbd>←</kbd>
               </button>
               <button onClick={next} disabled={!activeItem}>
-                {started ? '다음 ▶' : '시작 ▶'} <kbd>Space</kbd>
+                다음 ▶ <kbd>→</kbd>
               </button>
               <button className={blackout ? 'blackout-btn on' : 'blackout-btn'} onClick={toggleBlackout}>
                 {blackout ? '블랙 해제' : '블랙'} <kbd>B</kbd>
               </button>
+              {/* 고른 항목이 직접 만든 슬라이드면 편집 버튼 */}
+              {activeItem && isCustomItem(activeItem) && (
+                <button className="ghost" onClick={() => openEditor(activeItem)}>
+                  ✎ 편집
+                </button>
+              )}
               {jump && <span className="jump-box">{jump}번으로 이동…</span>}
-              <span className="center-help">숫자 = 바로 이동 · Enter = 지금 장 다시</span>
+              <span className="center-help">↑↓ 레이어 · ←→/Space 장 이동 · 숫자 바로 이동</span>
             </div>
           </>
         )}
@@ -590,6 +600,16 @@ function App(): React.JSX.Element {
           sample={live}
           onChange={updateDisplay}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {editorOpen && (
+        <SlideEditor
+          initial={editorInitial}
+          onCancel={() => {
+            setEditorOpen(false)
+            setEditing(null)
+          }}
+          onDone={finishEditor}
         />
       )}
     </div>

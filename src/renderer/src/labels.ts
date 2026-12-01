@@ -7,7 +7,7 @@ export const KIND_LABEL: Record<ServiceItem['kind'], string> = {
   reading: '교독문',
   special: '특송',
   prayer: '기도',
-  notice: '광고',
+  notice: '소식',
   etc: '기타'
 }
 

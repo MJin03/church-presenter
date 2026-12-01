@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { ServiceItem, Slide } from '../../../shared/types'
 import { KIND_LABEL } from '../labels'
+import CustomSlideView from './CustomSlideView'
 
 type Props = {
   item: ServiceItem
@@ -12,6 +13,7 @@ type Props = {
 // 썸네일 안쪽: 종류마다 다르게
 function ThumbMedia({ slide }: { slide: Slide }): React.JSX.Element {
   if (slide.kind === 'image') return <img src={slide.src} alt="" loading="lazy" />
+  if (slide.kind === 'custom') return <CustomSlideView slide={slide} />
   if (slide.kind === 'split') {
     return (
       <div className="thumb-text thumb-split">

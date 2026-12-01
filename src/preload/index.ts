@@ -11,7 +11,8 @@ import type {
   ServiceYear,
   Slide,
   TvStatus,
-  VerseResult
+  VerseResult,
+  HymnSource
 } from '../shared/types'
 
 const api = {
@@ -47,10 +48,11 @@ const api = {
   getBibleStructure: (): Promise<BibleBookInfo[]> => ipcRenderer.invoke('bible-structure'),
 
   // ---- 자료실 ----
+  pickBackground: (): Promise<string | null> => ipcRenderer.invoke('background-pick'),
   listLibrary: (): Promise<LibraryEntry[]> => ipcRenderer.invoke('library-list'),
   removeLibrary: (id: string): Promise<void> => ipcRenderer.invoke('library-remove', id),
-  importLibrary: (category: LibraryCategory): Promise<ImportResult> =>
-    ipcRenderer.invoke('library-import', category),
+  importLibrary: (category: LibraryCategory, source: HymnSource = 'custom'): Promise<ImportResult> =>
+    ipcRenderer.invoke('library-import', category, source),
   onImportProgress: (callback: (p: ImportProgress) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, p: ImportProgress): void => callback(p)
     ipcRenderer.on('import-progress', listener)

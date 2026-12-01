@@ -23,7 +23,7 @@ export type SplitSlide = {
   right: TextSlide
 }
 
-export type Slide = TextSlide | ImageSlide | SplitSlide
+export type Slide = TextSlide | ImageSlide | SplitSlide | CustomSlide
 
 // 구절 불러오기 결과
 export type VerseResult = { ok: true; slides: TextSlide[] } | { ok: false; error: string }
@@ -98,4 +98,35 @@ export type TvStatus = {
   width: number // TV 해상도 (실제 픽셀)
   height: number
   outputOpen: boolean // 송출 창이 열려 있는지
+}
+
+// ---------- 직접 만든 슬라이드 ----------
+
+// 글꼴 종류
+export type FontKey = 'pretendard' | 'serif' | 'dodum' | 'title' | 'pen'
+
+// 글상자 하나 (위치·크기는 화면 대비 %라서 편집 화면과 TV에서 똑같이 보임)
+export type TextBox = {
+  id: string
+  text: string
+  x: number // 왼쪽 위치 (화면 가로의 %)
+  y: number // 위쪽 위치 (화면 세로의 %)
+  w: number // 너비 (화면 가로의 %)
+  size: number // 글자 크기 (화면 세로의 %)
+  font: FontKey
+  color: string
+  bold: boolean
+  align: 'left' | 'center' | 'right'
+  shadow: boolean // 글자 그림자 (이미지 배경에서 잘 보이게)
+}
+
+// 배경: 단색 또는 이미지
+export type SlideBackground = { type: 'color'; color: string } | { type: 'image'; src: string }
+
+// 직접 만든 슬라이드 한 장
+export type CustomSlide = {
+  kind: 'custom'
+  ref: string // 표시용 이름 (예: '12월 광고 · 1')
+  background: SlideBackground
+  boxes: TextBox[]
 }

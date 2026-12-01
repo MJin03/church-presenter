@@ -1713,3 +1713,242 @@ kbd {
   height: 100%;
   object-fit: contain;
 }
+
+/* =========================================================
+   직접 만든 슬라이드 (보기 · 편집 공통)
+   ========================================================= */
+.custom-wrap {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+
+/* 16:9 무대: 들어갈 수 있는 가장 큰 크기 */
+.custom-stage {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  container-type: size; /* 글상자 글자 크기(cqh)의 기준 */
+}
+
+.custom-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* 배경은 무대를 꽉 채우기 */
+  user-select: none;
+}
+
+.custom-box {
+  position: absolute;
+  line-height: 1.4;
+  white-space: pre-wrap; /* 줄바꿈 그대로 */
+  word-break: keep-all;
+}
+
+/* 편집 모드: 끌 수 있게 */
+.custom-box.editable {
+  cursor: move;
+  outline: 1px dashed rgba(255, 255, 255, 0.35);
+  min-height: 1.4em;
+  user-select: none;
+}
+
+.custom-box.selected {
+  outline: 2px solid var(--accent);
+}
+
+.custom-placeholder {
+  opacity: 0.45;
+  font-style: italic;
+}
+
+/* 너비 조절 손잡이 (오른쪽 아래) */
+.custom-handle {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--accent);
+  cursor: ew-resize; /* 좌우 화살표 커서 */
+}
+
+/* 송출 화면: 직접 만든 슬라이드 */
+.output-custom {
+  padding: 0;
+  position: relative;
+}
+
+/* 썸네일 안에서도 그릴 수 있게 */
+.thumb-media {
+  position: relative;
+}
+
+/* =========================================================
+   슬라이드 만들기 창
+   ========================================================= */
+.app .open-editor {
+  padding: 9px 12px;
+  font-size: 13px;
+  background: var(--c-special-bg);
+  color: var(--c-special-fg);
+  border: 1px solid var(--c-special-bg);
+}
+
+.editor-modal {
+  width: 96vw;
+  height: 94vh;
+  max-height: 94vh;
+}
+
+.editor-head {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.editor-title {
+  flex: 1;
+  max-width: 360px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.editor-head select,
+.editor-props select {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.editor-head .modal-close {
+  margin-left: auto;
+}
+
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 150px 1fr 300px; /* 장 목록 | 편집 화면 | 설정 */
+  gap: 14px;
+}
+
+/* 왼쪽: 장 목록 */
+.editor-pages {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app .editor-page {
+  padding: 4px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.app .editor-page.active {
+  border-color: var(--accent);
+}
+
+.editor-page-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app .editor-page-actions button {
+  padding: 6px;
+  font-size: 12px;
+}
+
+/* 가운데: 편집 화면 */
+.editor-canvas {
+  position: relative;
+  min-height: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+}
+
+/* 오른쪽: 설정 */
+.editor-props {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.editor-text {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.editor-text:focus {
+  outline: 2px solid var(--accent);
+}
+
+.editor-label {
+  font-size: 12px;
+  color: var(--sub);
+  min-width: 28px;
+}
+
+.app .swatch.small {
+  width: 26px;
+  height: 26px;
+}
+
+.app .choice.danger {
+  color: var(--live);
+}
+
+/* 자료실 PPT에서 배경 고르기 */
+.editor-bg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.app .editor-bg-thumb {
+  padding: 0;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.editor-bg-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

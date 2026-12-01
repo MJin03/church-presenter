@@ -4,7 +4,7 @@ import type { DisplaySettings } from './types'
 export const DEFAULT_DISPLAY: DisplaySettings = {
   background: '#000000',
   textColor: 'auto',
-  fontScale: 1
+  fontScale: 1.2 // 기본 120%
 }
 
 // 팔레트 (피그마 디자인 그대로)

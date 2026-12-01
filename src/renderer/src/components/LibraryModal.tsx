@@ -4,11 +4,12 @@ import { KIND_LABEL, LIBRARY_CATEGORIES } from '../labels'
 import { compareTitle } from '../sortTitles'
 
 type Props = {
-  onAdd: (entry: LibraryEntry) => void
+  onAdd: (entry: LibraryEntry) => void // 예배 순서에 추가 + 바로 송출
   onClose: () => void
 }
 
-const SOURCE_LABEL: Record<HymnSource, string> = { book: '성경책 찬송가', custom: '따로 올린 찬송' }
+// 찬송가 탭 이름
+const SOURCE_LABEL: Record<HymnSource, string> = { book: '통일찬송가', custom: '따로 올린 찬송' }
 
 // 올리기 결과를 짧은 안내문으로 (실패 파일은 5개까지만 이름을 보여주고, 첫 실패 이유를 붙이기)
 function describeResult(result: ImportResult): string {
@@ -51,8 +52,8 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
 
   const isHymn = category === 'hymn'
   const sourceOf = (e: LibraryEntry): HymnSource => e.source ?? 'custom'
-  const showingBook = isHymn && hymnTab === 'book' // 성경책 찬송가
-  const showGrid = showingBook || category === 'reading' // 번호 버튼으로 보여줄지 (성경책 찬송가 · 교독문)
+  const showingBook = isHymn && hymnTab === 'book' // 통일찬송가 탭
+  const showGrid = showingBook || category === 'reading' // 번호 버튼으로 보여줄지 (통일찬송가 · 교독문)
   const numberUnit = category === 'reading' ? '번' : '장'
 
   const resetView = (): void => {
@@ -71,12 +72,13 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     resetView()
   }
 
+  // 올리기: 찬송가면 지금 보는 탭(통일찬송가 / 따로 올린)으로, 나머지는 '따로'
   const upload = async (): Promise<void> => {
     setBusy(true)
     setMessage('')
     setProgress('')
     try {
-      const result = await window.api.importLibrary(category)
+      const result = await window.api.importLibrary(category, isHymn ? hymnTab : 'custom')
       await refresh()
       if (result.imported.length + result.failed.length > 0) setMessage(describeResult(result))
     } catch (e) {
@@ -97,12 +99,13 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     setMessage(`'${entry.title}'을(를) 지웠어요`)
   }
 
+  // 목록의 '추가': 바로 송출, 창은 열어둠 (여러 개 연달아 추가할 수 있게)
   const add = (entry: LibraryEntry): void => {
     onAdd(entry)
-    setMessage(`'${entry.title}'을(를) 예배 순서에 추가했어요`)
+    setMessage(`'${entry.title}'을(를) 추가하고 바로 송출했어요`)
   }
 
-  // 번호 버튼: 추가하고 바로 창 닫기 (Space 한 번이면 TV로)
+  // 번호 버튼: 바로 송출하고 창 닫기
   const pickFromGrid = (entry: LibraryEntry): void => {
     onAdd(entry)
     onClose()
@@ -115,10 +118,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     e.title.replace(/\s+/g, '').toLowerCase().includes(keyword) ||
     (e.number !== undefined && String(e.number).includes(keyword))
 
-  // 번호 버튼용: 번호순
   const gridList = inView.filter(matches).sort((a, b) => (a.number ?? 9999) - (b.number ?? 9999))
-
-  // 목록용: ㄱ → a → 1
   const list = inView.filter(matches).sort((a, b) => compareTitle(a.title, b.title))
 
   const countOf = (c: LibraryCategory): number => entries.filter((e) => e.category === c).length
@@ -127,7 +127,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const verseCount = (e: LibraryEntry): number => Math.max(0, ...(e.verses ?? []).map((v) => v ?? 0))
   const viewTitle = isHymn ? SOURCE_LABEL[hymnTab] : KIND_LABEL[category]
 
-  // 번호 버튼 위에 보여줄 이름: 제목이 숫자뿐이면 '23번', 아니면 '529장 · 제목'
+  // 번호 버튼 위에 보여줄 이름: 제목이 숫자뿐이면 '23번', 아니면 '1장 · 제목'
   const hoverText = (e: LibraryEntry): string => {
     const num = e.number !== undefined ? `${e.number}${numberUnit}` : '-'
     return e.title.trim() === String(e.number) ? num : `${num} · ${e.title}`
@@ -178,12 +178,9 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
             <div className="library-top">
               <strong>{viewTitle}</strong>
               <span className="library-count">{inView.length}개</span>
-              {/* 성경책 찬송가는 고정이라 올리기 없음 */}
-              {!showingBook && (
-                <button className="library-upload" onClick={upload} disabled={busy}>
-                  파일 올리기
-                </button>
-              )}
+              <button className="library-upload" onClick={upload} disabled={busy}>
+                파일 올리기
+              </button>
             </div>
 
             {busy && <p className="library-progress">{progress || 'PowerPoint 준비 중…'}</p>}
@@ -198,11 +195,9 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
             />
 
             {showGrid ? (
-              // ---- 번호 버튼 (성경책 찬송가 · 교독문) ----
+              // ---- 번호 버튼 (통일찬송가 · 교독문) ----
               <>
-                <p className="hymn-hover">
-                  {hovered ? hoverText(hovered) : '번호를 누르면 예배 순서에 들어가요'}
-                </p>
+                <p className="hymn-hover">{hovered ? hoverText(hovered) : '번호를 누르면 바로 송출돼요'}</p>
                 {inView.length === 0 ? (
                   <p className="modal-empty">
                     아직 올린 {viewTitle}이(가) 없어요. <br />
@@ -227,7 +222,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                 )}
               </>
             ) : inView.length === 0 ? (
-              // ---- 목록 (따로 올린 찬송 · 사도신경 · 주기도문 · 기타) ----
+              // ---- 목록 (따로 올린 찬송 · 특송 · 기도 · 광고 · 기타) ----
               <p className="modal-empty">
                 아직 올린 {viewTitle}이(가) 없어요. <br />
                 &apos;파일 올리기&apos;로 PPT나 사진을 한 번만 올려두면 계속 쓸 수 있어요.
@@ -243,7 +238,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                       {e.pageCount}장{verseCount(e) > 0 && ` · ${verseCount(e)}절`}
                     </small>
                     <button className="lib-add" onClick={() => add(e)}>
-                      추가
+                      송출
                     </button>
                     <button className="lib-remove ghost" onClick={() => remove(e)} title="자료실에서 지우기">
                       ✕

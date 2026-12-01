@@ -15,7 +15,10 @@ function normalize(raw: unknown): DisplaySettings {
   return {
     background: isHex(r.background) ? r.background : DEFAULT_DISPLAY.background,
     textColor: r.textColor === 'auto' || isHex(r.textColor) ? r.textColor : 'auto',
-    fontScale: typeof r.fontScale === 'number' ? Math.min(1.6, Math.max(0.6, r.fontScale)) : 1
+    fontScale:
+      typeof r.fontScale === 'number'
+        ? Math.min(1.6, Math.max(0.6, r.fontScale))
+        : DEFAULT_DISPLAY.fontScale,
   }
 }
 

@@ -3,7 +3,14 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { loadBible, getVerses, getBibleStructure } from './bible'
-import { loadLibrary, listLibrary, importFiles, registerLibraryProtocol, removeEntry } from './library'
+import {
+  loadLibrary,
+  listLibrary,
+  importFiles,
+  registerLibraryProtocol,
+  removeEntry,
+  pickBackground
+} from './library'
 import {
   initServices,
   autosave,
@@ -14,7 +21,7 @@ import {
   deleteService
 } from './services'
 import { loadDisplay, getDisplay, setDisplay } from './settings'
-import type { DisplaySettings, LibraryCategory, ServiceFile, Slide, TvStatus } from '../shared/types'
+import type { DisplaySettings, HymnSource, LibraryCategory, ServiceFile, Slide, TvStatus } from '../shared/types'
 
 // 개발 중이든 설치본이든 같은 데이터 폴더 쓰기: %APPDATA%\church-presenter
 app.setPath('userData', join(app.getPath('appData'), 'church-presenter'))
@@ -188,9 +195,10 @@ app.whenReady().then(() => {
   ipcMain.handle('bible-structure', () => getBibleStructure())
 
   // ---- 자료실 ----
+  ipcMain.handle('background-pick', () => pickBackground())
   ipcMain.handle('library-list', () => listLibrary())
   ipcMain.handle('library-remove', (_event, id: string) => removeEntry(id))
-  ipcMain.handle('library-import', async (event, category: LibraryCategory) => {
+    ipcMain.handle('library-import', async (event, category: LibraryCategory, source: HymnSource) => {
     const pick = await dialog.showOpenDialog({
       title: '자료실에 올릴 파일 선택 (PPT 또는 사진, 여러 개 가능)',
       properties: ['openFile', 'multiSelections'],
@@ -198,8 +206,9 @@ app.whenReady().then(() => {
     })
     if (pick.canceled) return { imported: [], failed: [] }
 
-    // 성경책 찬송가 645곡은 고정 → 새로 올리는 건 항상 '따로 올린 찬송'
-    return importFiles(pick.filePaths, category, 'custom', (done, total, title) => {
+    // 화면에서 온 값은 검사해서 사용 ('book' 아니면 전부 'custom')
+    const safeSource: HymnSource = source === 'book' ? 'book' : 'custom'
+    return importFiles(pick.filePaths, category, safeSource, (done, total, title) => {
       if (!event.sender.isDestroyed()) event.sender.send('import-progress', { done, total, title })
     })
   })

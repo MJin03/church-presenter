@@ -10,7 +10,8 @@ import type {
   ServiceYear,
   Slide,
   TvStatus,
-  VerseResult
+  VerseResult,
+  HymnSource
 } from '../shared/types'
 
 declare global {
@@ -35,7 +36,7 @@ declare global {
       // 자료실
       listLibrary: () => Promise<LibraryEntry[]>
       removeLibrary: (id: string) => Promise<void>
-      importLibrary: (category: LibraryCategory) => Promise<ImportResult>
+            importLibrary: (category: LibraryCategory, source?: HymnSource) => Promise<ImportResult>
       onImportProgress: (callback: (p: ImportProgress) => void) => () => void
       // 예배 순서 저장
       autosaveService: (data: ServiceFile) => void
@@ -44,6 +45,8 @@ declare global {
       listServices: () => Promise<ServiceYear[]>
       loadService: (date: string) => Promise<ServiceFile>
       deleteService: (date: string) => Promise<void>
+
+      pickBackground: () => Promise<string | null>
     }
   }
 }
