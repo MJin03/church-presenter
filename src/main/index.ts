@@ -16,6 +16,9 @@ import {
 import { loadDisplay, getDisplay, setDisplay } from './settings'
 import type { DisplaySettings, LibraryCategory, ServiceFile, Slide, TvStatus } from '../shared/types'
 
+// 개발 중이든 설치본이든 같은 데이터 폴더 쓰기: %APPDATA%\church-presenter
+app.setPath('userData', join(app.getPath('appData'), 'church-presenter'))
+
 // library:// 주소를 '안전한 정식 주소'로 등록 (반드시 app 준비 전에!)
 protocol.registerSchemesAsPrivileged([
   { scheme: 'library', privileges: { standard: true, secure: true, supportFetchAPI: true } }

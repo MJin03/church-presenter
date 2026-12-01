@@ -9,7 +9,9 @@ import type { HymnSource, ImportResult, LibraryCategory, LibraryEntry } from '..
 // 자료실 위치: C:\Users\이름\AppData\Roaming\(프로그램)\library
 const libraryDir = (): string => join(app.getPath('userData'), 'library')
 const indexFile = (): string => join(libraryDir(), 'library.json')
-const scriptPath = (): string => join(app.getAppPath(), 'resources', 'scripts', 'ppt-to-png.ps1')
+// 설치본에선 압축(app.asar) 밖에 풀린 파일을 써야 PowerShell이 읽을 수 있어요
+const scriptPath = (): string =>
+  join(app.getAppPath(), 'resources', 'scripts', 'ppt-to-png.ps1').replace('app.asar', 'app.asar.unpacked')
 
 let entries: LibraryEntry[] = []
 
@@ -22,13 +24,6 @@ export function loadLibrary(): void {
   let migrated = false // 옛 자료를 고쳤는지
   entries = saved.map((e) => {
     let entry = e
-
-    // 없어진 분류(사도신경·주기도문)는 기타로
-    const oldCategory = entry.category as string
-    if (oldCategory === 'creed' || oldCategory === 'lords') {
-      entry = { ...entry, category: 'etc' }
-      migrated = true
-    }
 
     // 예전에 올린 찬송가(출처 표시 없음) = 성경책 찬송가 645곡 → 출처·번호 붙이기 (한 번만)
     if (entry.category === 'hymn' && entry.source === undefined) {
@@ -44,7 +39,7 @@ export function loadLibrary(): void {
     return entry
   })
 
-  if (migrated) saveIndex()
+  if (migrated) saveIndex() // 고친 내용을 저장해서 다음부턴 다시 안 고치게
 }
 
 function saveIndex(): void {
