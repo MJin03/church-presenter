@@ -8,10 +8,8 @@ type Props = {
   onClose: () => void
 }
 
-// 찬송가 탭 이름
 const SOURCE_LABEL: Record<HymnSource, string> = { book: '통일찬송가', custom: '따로 올린 찬송' }
 
-// 올리기 결과를 짧은 안내문으로 (실패 파일은 5개까지만 이름을 보여주고, 첫 실패 이유를 붙이기)
 function describeResult(result: ImportResult): string {
   let text = `${result.imported.length}개 올렸어요`
   if (result.failed.length > 0) {
@@ -31,6 +29,7 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState('')
   const [message, setMessage] = useState('')
+  const [deleteMode, setDeleteMode] = useState(false) // 삭제 모드
 
   const refresh = async (): Promise<void> => setEntries(await window.api.listLibrary())
 
@@ -52,14 +51,16 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
 
   const isHymn = category === 'hymn'
   const sourceOf = (e: LibraryEntry): HymnSource => e.source ?? 'custom'
-  const showingBook = isHymn && hymnTab === 'book' // 통일찬송가 탭
-  const showGrid = showingBook || category === 'reading' // 번호 버튼으로 보여줄지 (통일찬송가 · 교독문)
+  const showingBook = isHymn && hymnTab === 'book'
+  const showGrid = showingBook || category === 'reading'
   const numberUnit = category === 'reading' ? '번' : '장'
 
+  // 화면(분류·탭)이 바뀌면 검색·안내·삭제 모드 초기화
   const resetView = (): void => {
     setSearch('')
     setMessage('')
     setHovered(null)
+    setDeleteMode(false)
   }
 
   const changeCategory = (c: LibraryCategory): void => {
@@ -72,7 +73,6 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     resetView()
   }
 
-  // 올리기: 찬송가면 지금 보는 탭(통일찬송가 / 따로 올린)으로, 나머지는 '따로'
   const upload = async (): Promise<void> => {
     setBusy(true)
     setMessage('')
@@ -89,9 +89,11 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     }
   }
 
+  // ---------- 삭제 ----------
+
   const remove = async (entry: LibraryEntry): Promise<void> => {
     const ok = window.confirm(
-      `'${entry.title}'을(를) 자료실에서 지울까요?\n(이 자료를 쓰는 저장된 예배 순서에서도 화면이 안 나와요)`
+      `'${entry.title}'을(를) 자료실에서 지울까요?\n지운 자료는 되돌릴 수 없어요. (저장된 예배 순서에서도 화면이 안 나와요)`
     )
     if (!ok) return
     await window.api.removeLibrary(entry.id)
@@ -99,14 +101,37 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
     setMessage(`'${entry.title}'을(를) 지웠어요`)
   }
 
-  // 목록의 '추가': 바로 송출, 창은 열어둠 (여러 개 연달아 추가할 수 있게)
+  // 지금 보고 있는 분류(탭) 전체 지우기 — 두 번 확인
+  const removeAll = async (): Promise<void> => {
+    if (inView.length === 0) return
+    const first = window.confirm(`${viewTitle} ${inView.length}개를 전부 지울까요?`)
+    if (!first) return
+    const second = window.confirm(`정말로 ${inView.length}개를 전부 지울까요?\n지운 자료는 되돌릴 수 없어요.`)
+    if (!second) return
+    setBusy(true)
+    try {
+      await window.api.removeLibraryMany(inView.map((e) => e.id))
+      await refresh()
+      setMessage(`${viewTitle} ${inView.length}개를 지웠어요`)
+      setDeleteMode(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // ---------- 추가(송출) ----------
+
   const add = (entry: LibraryEntry): void => {
     onAdd(entry)
     setMessage(`'${entry.title}'을(를) 추가하고 바로 송출했어요`)
   }
 
-  // 번호 버튼: 바로 송출하고 창 닫기
-  const pickFromGrid = (entry: LibraryEntry): void => {
+  // 번호 버튼: 삭제 모드면 지우기, 아니면 바로 송출하고 창 닫기
+  const clickGrid = (entry: LibraryEntry): void => {
+    if (deleteMode) {
+      remove(entry)
+      return
+    }
     onAdd(entry)
     onClose()
   }
@@ -127,7 +152,6 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
   const verseCount = (e: LibraryEntry): number => Math.max(0, ...(e.verses ?? []).map((v) => v ?? 0))
   const viewTitle = isHymn ? SOURCE_LABEL[hymnTab] : KIND_LABEL[category]
 
-  // 번호 버튼 위에 보여줄 이름: 제목이 숫자뿐이면 '23번', 아니면 '1장 · 제목'
   const hoverText = (e: LibraryEntry): string => {
     const num = e.number !== undefined ? `${e.number}${numberUnit}` : '-'
     return e.title.trim() === String(e.number) ? num : `${num} · ${e.title}`
@@ -178,12 +202,27 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
             <div className="library-top">
               <strong>{viewTitle}</strong>
               <span className="library-count">{inView.length}개</span>
-              <button className="library-upload" onClick={upload} disabled={busy}>
-                파일 올리기
-              </button>
+              <div className="library-actions">
+                {deleteMode && (
+                  <button className="danger-btn" onClick={removeAll} disabled={busy || inView.length === 0}>
+                    전체 지우기
+                  </button>
+                )}
+                <button
+                  className={deleteMode ? 'ghost delete-toggle on' : 'ghost delete-toggle'}
+                  onClick={() => setDeleteMode((v) => !v)}
+                  disabled={busy || inView.length === 0}
+                >
+                  {deleteMode ? '삭제 끝내기' : '삭제 모드'}
+                </button>
+                <button className="library-upload" onClick={upload} disabled={busy || deleteMode}>
+                  파일 올리기
+                </button>
+              </div>
             </div>
 
-            {busy && <p className="library-progress">{progress || 'PowerPoint 준비 중…'}</p>}
+            {deleteMode && <p className="delete-note">삭제 모드: 지울 자료를 누르세요. 지운 자료는 되돌릴 수 없어요.</p>}
+            {busy && <p className="library-progress">{progress || '처리 중…'}</p>}
             {message && <p className="library-message">{message}</p>}
 
             <input
@@ -195,13 +234,14 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
             />
 
             {showGrid ? (
-              // ---- 번호 버튼 (통일찬송가 · 교독문) ----
               <>
-                <p className="hymn-hover">{hovered ? hoverText(hovered) : '번호를 누르면 바로 송출돼요'}</p>
+                <p className="hymn-hover">
+                  {hovered ? hoverText(hovered) : deleteMode ? '지울 번호를 누르세요' : '번호를 누르면 바로 송출돼요'}
+                </p>
                 {inView.length === 0 ? (
                   <p className="modal-empty">
                     아직 올린 {viewTitle}이(가) 없어요. <br />
-                    &apos;파일 올리기&apos;로 PPT를 한꺼번에 골라서 올리면 번호 버튼으로 정리돼요.
+                    &apos;파일 올리기&apos;로 PPT·PDF를 한꺼번에 골라서 올리면 번호 버튼으로 정리돼요.
                   </p>
                 ) : gridList.length === 0 ? (
                   <p className="modal-empty">검색 결과가 없어요</p>
@@ -210,10 +250,10 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                     {gridList.map((e) => (
                       <button
                         key={e.id}
-                        className={`hymn-cell ${category}`}
+                        className={`hymn-cell ${category}${deleteMode ? ' deleting' : ''}`}
                         title={hoverText(e)}
                         onMouseEnter={() => setHovered(e)}
-                        onClick={() => pickFromGrid(e)}
+                        onClick={() => clickGrid(e)}
                       >
                         {e.number ?? '-'}
                       </button>
@@ -222,10 +262,9 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                 )}
               </>
             ) : inView.length === 0 ? (
-              // ---- 목록 (따로 올린 찬송 · 특송 · 기도 · 광고 · 기타) ----
               <p className="modal-empty">
                 아직 올린 {viewTitle}이(가) 없어요. <br />
-                &apos;파일 올리기&apos;로 PPT나 사진을 한 번만 올려두면 계속 쓸 수 있어요.
+                &apos;파일 올리기&apos;로 PPT·PDF·사진을 올리거나, 슬라이드 만들기에서 저장할 수 있어요.
               </p>
             ) : list.length === 0 ? (
               <p className="modal-empty">검색 결과가 없어요</p>
@@ -234,12 +273,15 @@ function LibraryModal({ onAdd, onClose }: Props): React.JSX.Element {
                 {list.map((e) => (
                   <li key={e.id}>
                     <span className="lib-title">{e.title}</span>
+                    {e.custom && <small className="lib-custom">직접 만듦</small>}
                     <small>
                       {e.pageCount}장{verseCount(e) > 0 && ` · ${verseCount(e)}절`}
                     </small>
-                    <button className="lib-add" onClick={() => add(e)}>
-                      송출
-                    </button>
+                    {!deleteMode && (
+                      <button className="lib-add" onClick={() => add(e)}>
+                        송출
+                      </button>
+                    )}
                     <button className="lib-remove ghost" onClick={() => remove(e)} title="자료실에서 지우기">
                       ✕
                     </button>

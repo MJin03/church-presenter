@@ -4,15 +4,18 @@ import { createInterface } from 'node:readline'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { HymnSource, ImportResult, LibraryCategory, LibraryEntry } from '../shared/types'
+import type { CustomSlide, HymnSource, ImportResult, LibraryCategory, LibraryEntry } from '../shared/types'
 
-// 자료실 위치: C:\Users\이름\AppData\Roaming\(프로그램)\library
+// 자료실 위치: C:\Users\이름\AppData\Roaming\church-presenter\library
 const libraryDir = (): string => join(app.getPath('userData'), 'library')
 const indexFile = (): string => join(libraryDir(), 'library.json')
 const backgroundsDir = (): string => join(app.getPath('userData'), 'backgrounds')
+
 // 설치본에선 압축(app.asar) 밖에 풀린 파일을 써야 PowerShell이 읽을 수 있어요
-const scriptPath = (): string =>
-  join(app.getAppPath(), 'resources', 'scripts', 'ppt-to-png.ps1').replace('app.asar', 'app.asar.unpacked')
+const scriptFile = (name: string): string =>
+  join(app.getAppPath(), 'resources', 'scripts', name).replace('app.asar', 'app.asar.unpacked')
+
+const CATEGORIES: LibraryCategory[] = ['hymn', 'reading', 'special', 'prayer', 'notice', 'etc']
 
 let entries: LibraryEntry[] = []
 
@@ -26,21 +29,28 @@ export function loadLibrary(): void {
   entries = saved.map((e) => {
     let entry = e
 
-    // 예전에 올린 찬송가(출처 표시 없음) = 성경책 찬송가 645곡 → 출처·번호 붙이기 (한 번만)
+    // 없어진 분류(사도신경·주기도문)는 기타로
+    const oldCategory = entry.category as string
+    if (oldCategory === 'creed' || oldCategory === 'lords') {
+      entry = { ...entry, category: 'etc' }
+      migrated = true
+    }
+
+    // 출처 표시가 없는 옛 찬송가 = 성경책 찬송가
     if (entry.category === 'hymn' && entry.source === undefined) {
       entry = { ...entry, source: 'book', number: numberOf(entry.title) }
       migrated = true
     }
 
-    // 찬송가는 켤 때마다 slides.json으로 절을 다시 계산
-    if (entry.category === 'hymn') {
+    // 찬송가(PPT)는 켤 때마다 slides.json으로 절을 다시 계산
+    if (entry.category === 'hymn' && !entry.custom) {
       const pages = readSlideTexts(join(libraryDir(), entry.id), entry.pageCount)
       if (pages.length > 0) entry = { ...entry, verses: detectVerses(pages) }
     }
     return entry
   })
 
-  if (migrated) saveIndex() // 고친 내용을 저장해서 다음부턴 다시 안 고치게
+  if (migrated) saveIndex()
 }
 
 function saveIndex(): void {
@@ -51,12 +61,20 @@ export function listLibrary(): LibraryEntry[] {
   return entries
 }
 
-export function removeEntry(id: string): void {
-  const entry = entries.find((e) => e.id === id)
-  if (!entry) return
-  rmSync(join(libraryDir(), entry.id), { recursive: true, force: true })
-  entries = entries.filter((e) => e !== entry)
+// ---------- 삭제 ----------
+
+// 여러 개 한 번에 지우기 (목록 파일은 마지막에 한 번만 저장)
+export function removeEntries(ids: string[]): void {
+  const targets = new Set(ids)
+  for (const entry of entries) {
+    if (targets.has(entry.id)) rmSync(join(libraryDir(), entry.id), { recursive: true, force: true })
+  }
+  entries = entries.filter((e) => !targets.has(e.id))
   saveIndex()
+}
+
+export function removeEntry(id: string): void {
+  removeEntries([id])
 }
 
 // ---------- 이미지 주소 (library://) ----------
@@ -95,7 +113,7 @@ export async function pickBackground(): Promise<string | null> {
 
   let image = nativeImage.createFromPath(pick.filePaths[0])
   if (image.isEmpty()) throw new Error('이미지를 열 수 없어요')
-  if (image.getSize().width > 1920) image = image.resize({ width: 1920 }) // 너무 큰 사진은 TV 크기로 줄이기
+  if (image.getSize().width > 1920) image = image.resize({ width: 1920 })
 
   mkdirSync(backgroundsDir(), { recursive: true })
   const id = `bg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -105,9 +123,7 @@ export async function pickBackground(): Promise<string | null> {
 
 // ---------- 슬라이드 글자 읽기 · 절 찾기 ----------
 
-// ① 제목 끝 숫자: '온유한 주님의 음성 1'
 const TITLE_VERSE = /[가-힣a-zA-Z)]\s+(\d{1,2})$/
-// ② 숫자만 있는 글상자: '1', '2절', '3.'
 const LONE_VERSE = /^(\d{1,2})\s*(절|\.)?$/
 const isVerseNumber = (n: number): boolean => n >= 1 && n <= 20
 
@@ -153,15 +169,26 @@ export function detectVerses(pages: string[][]): (number | null)[] {
   })
 }
 
-// ---------- 자료 만들기 공통 ----------
+// ---------- 파일 종류 ----------
 
+// PowerPoint로 열 수 있는 것들
+const PPT_EXT = ['.ppt', '.pptx', '.pptm', '.pps', '.ppsx', '.pot', '.potx', '.odp']
 const IMAGE_EXT = ['.png', '.jpg', '.jpeg']
-const isImage = (file: string): boolean => IMAGE_EXT.includes(extname(file).toLowerCase())
+
+const extOf = (file: string): string => extname(file).toLowerCase()
+const isPpt = (file: string): boolean => PPT_EXT.includes(extOf(file))
+const isPdf = (file: string): boolean => extOf(file) === '.pdf'
+const isImage = (file: string): boolean => IMAGE_EXT.includes(extOf(file))
+
+// 올리기 창에서 고를 수 있는 확장자 (점 없이)
+export const IMPORT_EXTENSIONS = [...PPT_EXT, '.pdf', ...IMAGE_EXT].map((e) => e.slice(1))
+
+// ---------- 자료 만들기 공통 ----------
 
 const newEntryId = (category: LibraryCategory): string =>
   `${category}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
-// 파일 이름에서 번호 찾기: '새찬송가 529장' → 529, '23' → 23
+// 파일 이름에서 번호 찾기: '통일찬송가 001장' → 1, '23' → 23
 function numberOf(title: string): number | undefined {
   const match = /(?<!\d)(\d{1,3})(?!\d)/.exec(title)
   return match ? Number(match[1]) : undefined
@@ -200,7 +227,11 @@ function addEntry(entry: LibraryEntry): void {
   saveIndex()
 }
 
-// ---------- PPT 여러 개: PowerPoint 한 번만 켜서 연달아 변환 ----------
+const titleOf = (file: string): string => basename(file, extname(file))
+
+type Progress = (done: number, total: number, title: string) => void
+
+// ---------- PPT: PowerPoint 한 번만 켜서 연달아 변환 ----------
 
 type Job = { input: string; output: string }
 
@@ -211,7 +242,7 @@ function runPptBatch(jobs: Job[], onLine: (line: string) => void): Promise<void>
 
     const child = spawn(
       'powershell',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath(), '-JobFile', jobFile],
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptFile('ppt-to-png.ps1'), '-JobFile', jobFile],
       { windowsHide: true }
     )
 
@@ -226,7 +257,6 @@ function runPptBatch(jobs: Job[], onLine: (line: string) => void): Promise<void>
       if (code === 0) {
         resolve()
       } else {
-        // 터미널에 자세히 남기기 (원인 찾기용)
         console.error(`[자료실] PowerShell 종료 코드 ${code}\n${errorText}`)
         reject(new Error(errorText.trim() || `PowerShell이 비정상 종료됐어요 (코드 ${code})`))
       }
@@ -240,16 +270,15 @@ async function importPpts(
   source: HymnSource,
   total: number,
   result: ImportResult,
-  onProgress: (done: number, total: number, title: string) => void
+  onProgress: Progress
 ): Promise<void> {
   if (files.length === 0) return
 
   const jobs: Job[] = files.map((input) => ({ input, output: join(libraryDir(), newEntryId(category)) }))
   const finished = new Set<number>()
-  const titleOf = (i: number): string => basename(files[i], extname(files[i]))
 
   const handleLine = (rawLine: string): void => {
-    const line = rawLine.replace(/^\uFEFF/, '') // 맨 앞 숨은 표시(BOM) 제거
+    const line = rawLine.replace(/^\uFEFF/, '')
     const [kind, indexText, extra] = line.split('\t')
     const i = Number(indexText)
     const job = jobs[i]
@@ -257,12 +286,12 @@ async function importPpts(
 
     try {
       if (kind === 'START') {
-        onProgress(i + 1, total, titleOf(i))
+        onProgress(i + 1, total, titleOf(files[i]))
       } else if (kind === 'OK') {
         finished.add(i)
         const pageCount = parseInt(extra, 10)
         if (!pageCount) throw new Error('슬라이드를 찾지 못했어요')
-        const entry = makeEntry(basename(job.output), category, source, titleOf(i), pageCount)
+        const entry = makeEntry(basename(job.output), category, source, titleOf(files[i]), pageCount)
         addEntry(entry)
         result.imported.push(entry)
       } else if (kind === 'FAIL') {
@@ -284,7 +313,6 @@ async function importPpts(
     stopReason = e instanceof Error ? e.message : String(e)
   }
 
-  // 결과를 못 받은 파일 = 중간에 멈춘 것
   jobs.forEach((job, i) => {
     if (finished.has(i)) return
     rmSync(job.output, { recursive: true, force: true })
@@ -292,11 +320,89 @@ async function importPpts(
   })
 }
 
+// ---------- PDF: 윈도우 기본 PDF 기능으로 한 장씩 그림으로 ----------
+
+function runPdf(input: string, outDir: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      'powershell',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        scriptFile('pdf-to-png.ps1'),
+        '-InputPath',
+        input,
+        '-OutputDir',
+        outDir
+      ],
+      { windowsHide: true }
+    )
+
+    let out = ''
+    let err = ''
+    child.stdout.on('data', (chunk) => (out += String(chunk)))
+    child.stderr.on('data', (chunk) => (err += String(chunk)))
+
+    child.on('error', reject)
+    child.on('close', (code) => {
+      const match = /OK\t(\d+)/.exec(out)
+      if (code === 0 && match) {
+        resolve(Number(match[1]))
+      } else {
+        console.error(`[자료실] PDF 변환 실패 (코드 ${code})\n${err}`)
+        reject(new Error(err.trim() || 'PDF를 변환하지 못했어요 (암호가 걸린 PDF인지 확인해주세요)'))
+      }
+    })
+  })
+}
+
+// PDF에서 나온 PNG를 JPG로 바꾸기 (PPT 자료와 같게, 용량 절약)
+function pngsToJpg(outDir: string, count: number): void {
+  for (let i = 1; i <= count; i++) {
+    const png = join(outDir, `${i}.png`)
+    const image = nativeImage.createFromPath(png)
+    if (image.isEmpty()) continue
+    writeFileSync(join(outDir, `${i}.jpg`), image.toJPEG(90))
+    rmSync(png, { force: true })
+  }
+}
+
+async function importPdfs(
+  files: string[],
+  category: LibraryCategory,
+  source: HymnSource,
+  startIndex: number, // 진행 번호 (PPT 다음부터)
+  total: number,
+  result: ImportResult,
+  onProgress: Progress
+): Promise<void> {
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i]
+    onProgress(startIndex + i + 1, total, titleOf(file))
+
+    const id = newEntryId(category)
+    const outDir = join(libraryDir(), id)
+    try {
+      const pageCount = await runPdf(file, outDir)
+      if (!pageCount) throw new Error('페이지를 찾지 못했어요')
+      pngsToJpg(outDir, pageCount)
+      const entry = makeEntry(id, category, source, titleOf(file), pageCount)
+      addEntry(entry)
+      result.imported.push(entry)
+    } catch (e) {
+      rmSync(outDir, { recursive: true, force: true })
+      result.failed.push({ file: basename(file), error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+}
+
 // ---------- 사진 여러 장 → 자료 하나 ----------
 
 function importImages(files: string[], category: LibraryCategory, source: HymnSource): LibraryEntry {
   const sorted = [...files].sort((a, b) => basename(a).localeCompare(basename(b), 'ko', { numeric: true }))
-  const firstName = basename(sorted[0], extname(sorted[0]))
+  const firstName = titleOf(sorted[0])
   const title = firstName.replace(/[\s_-]*\d+$/, '').trim() || firstName
   const id = newEntryId(category)
   const outDir = join(libraryDir(), id)
@@ -317,20 +423,26 @@ function importImages(files: string[], category: LibraryCategory, source: HymnSo
   }
 }
 
-// ---------- 가져오기 (PPT · 사진) ----------
+// ---------- 가져오기 (PPT · PDF · 사진) ----------
 
 export async function importFiles(
   files: string[],
   category: LibraryCategory,
   source: HymnSource,
-  onProgress: (done: number, total: number, title: string) => void
+  onProgress: Progress
 ): Promise<ImportResult> {
   const result: ImportResult = { imported: [], failed: [] }
-  const ppts = files.filter((f) => !isImage(f))
+  const ppts = files.filter(isPpt)
+  const pdfs = files.filter(isPdf)
   const images = files.filter(isImage)
-  const total = ppts.length + (images.length > 0 ? 1 : 0)
+  const others = files.filter((f) => !isPpt(f) && !isPdf(f) && !isImage(f))
+  const total = ppts.length + pdfs.length + (images.length > 0 ? 1 : 0)
+
+  // 지원하지 않는 파일은 바로 실패로
+  for (const f of others) result.failed.push({ file: basename(f), error: '지원하지 않는 파일 형식이에요' })
 
   await importPpts(ppts, category, source, total, result, onProgress)
+  await importPdfs(pdfs, category, source, ppts.length, total, result, onProgress)
 
   if (images.length > 0) {
     onProgress(total, total, `사진 ${images.length}장`)
@@ -342,4 +454,28 @@ export async function importFiles(
   }
 
   return result
+}
+
+// ---------- 직접 만든 슬라이드를 자료실에 저장 ----------
+
+export function saveCustomEntry(category: LibraryCategory, title: string, slides: CustomSlide[]): LibraryEntry {
+  // 화면에서 온 값은 검사해서 사용
+  if (!CATEGORIES.includes(category)) throw new Error('알 수 없는 분류예요')
+  const name = String(title ?? '').trim()
+  if (!name) throw new Error('제목을 입력해주세요')
+  const valid =
+    Array.isArray(slides) && slides.length > 0 && slides.every((s) => s && s.kind === 'custom' && Array.isArray(s.boxes))
+  if (!valid) throw new Error('슬라이드 내용이 올바르지 않아요')
+
+  const entry: LibraryEntry = {
+    id: newEntryId(category),
+    category,
+    title: name,
+    pageCount: slides.length,
+    source: category === 'hymn' ? 'custom' : undefined, // 찬송가면 '따로 올린 찬송'으로
+    number: category === 'reading' ? numberOf(name) : undefined,
+    custom: slides
+  }
+  addEntry(entry) // 같은 분류에 같은 제목이 있으면 새것으로 교체
+  return entry
 }

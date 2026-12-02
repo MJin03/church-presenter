@@ -11,7 +11,8 @@ import type {
   Slide,
   TvStatus,
   VerseResult,
-  HymnSource
+  HymnSource,
+  CustomSlide
 } from '../shared/types'
 
 declare global {
@@ -47,6 +48,9 @@ declare global {
       deleteService: (date: string) => Promise<void>
 
       pickBackground: () => Promise<string | null>
+
+      removeLibraryMany: (ids: string[]) => Promise<void>
+      saveCustomToLibrary: (category: LibraryCategory, title: string, slides: CustomSlide[]) => Promise<LibraryEntry>
     }
   }
 }

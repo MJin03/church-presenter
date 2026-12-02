@@ -12,7 +12,8 @@ import type {
   Slide,
   TvStatus,
   VerseResult,
-  HymnSource
+  HymnSource,
+  CustomSlide
 } from '../shared/types'
 
 const api = {
@@ -48,6 +49,9 @@ const api = {
   getBibleStructure: (): Promise<BibleBookInfo[]> => ipcRenderer.invoke('bible-structure'),
 
   // ---- 자료실 ----
+  removeLibraryMany: (ids: string[]): Promise<void> => ipcRenderer.invoke('library-remove-many', ids),
+  saveCustomToLibrary: (category: LibraryCategory, title: string, slides: CustomSlide[]): Promise<LibraryEntry> =>
+    ipcRenderer.invoke('library-save-custom', category, title, slides),
   pickBackground: (): Promise<string | null> => ipcRenderer.invoke('background-pick'),
   listLibrary: (): Promise<LibraryEntry[]> => ipcRenderer.invoke('library-list'),
   removeLibrary: (id: string): Promise<void> => ipcRenderer.invoke('library-remove', id),

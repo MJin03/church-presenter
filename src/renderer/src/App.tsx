@@ -294,6 +294,14 @@ function App(): React.JSX.Element {
 
   // 자료실 항목 추가: 제목은 파일 이름 그대로
   const addLibrary = (entry: LibraryEntry): void => {
+    // 직접 만든 슬라이드: 저장된 내용 그대로 (✎ 편집으로 다시 고칠 수 있음)
+    if (entry.custom) {
+      const pages = entry.custom.map((s, i) => ({ ...s, ref: `${entry.title} · ${i + 1}` }))
+      appendItem({ id: newId(), kind: entry.category, title: entry.title, slides: pages })
+      return
+    }
+
+    // PPT·PDF·사진: 장마다 이미지 슬라이드 + 절 표시
     const pages = Array.from({ length: entry.pageCount }, (_, i): Slide => {
       const verse = entry.verses?.[i]
       return {
@@ -452,7 +460,7 @@ function App(): React.JSX.Element {
     <div className="app">
       {/* ========== 위쪽 바 ========== */}
       <header className="topbar panel">
-        <div className="brand">Church Presenter</div>
+        <div className="brand">Yehyang Worship</div>
         <ServiceBar
           name={serviceName}
           date={serviceDate}

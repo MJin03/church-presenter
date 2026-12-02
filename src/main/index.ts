@@ -9,7 +9,10 @@ import {
   importFiles,
   registerLibraryProtocol,
   removeEntry,
-  pickBackground
+  removeEntries,
+  pickBackground,
+  saveCustomEntry,
+  IMPORT_EXTENSIONS
 } from './library'
 import {
   initServices,
@@ -21,7 +24,15 @@ import {
   deleteService
 } from './services'
 import { loadDisplay, getDisplay, setDisplay } from './settings'
-import type { DisplaySettings, HymnSource, LibraryCategory, ServiceFile, Slide, TvStatus } from '../shared/types'
+import type {
+  CustomSlide,
+  DisplaySettings,
+  HymnSource,
+  LibraryCategory,
+  ServiceFile,
+  Slide,
+  TvStatus
+} from '../shared/types'
 
 // 개발 중이든 설치본이든 같은 데이터 폴더 쓰기: %APPDATA%\church-presenter
 app.setPath('userData', join(app.getPath('appData'), 'church-presenter'))
@@ -195,14 +206,18 @@ app.whenReady().then(() => {
   ipcMain.handle('bible-structure', () => getBibleStructure())
 
   // ---- 자료실 ----
+  ipcMain.handle('library-remove-many', (_event, ids: string[]) => removeEntries(ids))
+  ipcMain.handle('library-save-custom', (_event, category: LibraryCategory, title: string, slides: CustomSlide[]) =>
+    saveCustomEntry(category, title, slides)
+  )
   ipcMain.handle('background-pick', () => pickBackground())
   ipcMain.handle('library-list', () => listLibrary())
   ipcMain.handle('library-remove', (_event, id: string) => removeEntry(id))
     ipcMain.handle('library-import', async (event, category: LibraryCategory, source: HymnSource) => {
     const pick = await dialog.showOpenDialog({
-      title: '자료실에 올릴 파일 선택 (PPT 또는 사진, 여러 개 가능)',
+      title: '자료실에 올릴 파일 선택 (PPT · PDF · 사진, 여러 개 가능)',
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'PPT · 사진', extensions: ['ppt', 'pptx', 'png', 'jpg', 'jpeg'] }]
+      filters: [{ name: 'PPT · PDF · 사진', extensions: IMPORT_EXTENSIONS }]
     })
     if (pick.canceled) return { imported: [], failed: [] }
 

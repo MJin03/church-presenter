@@ -1952,3 +1952,99 @@ kbd {
   height: 100%;
   object-fit: cover;
 }
+
+/* =========================================================
+   자료실: 삭제 모드
+   ========================================================= */
+.library-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.app .library-actions .library-upload {
+  margin-left: 0;
+}
+
+.app .delete-toggle {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.app .delete-toggle.on {
+  border-color: var(--live);
+  color: var(--live);
+}
+
+.app .danger-btn {
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--live);
+  color: #fff;
+}
+
+.delete-note {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--live);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--live-soft);
+}
+
+/* 삭제 모드의 번호 버튼: 빨갛게 */
+.app .hymn-cell.deleting:hover {
+  background: var(--live-soft);
+  color: var(--live);
+  border-color: var(--live);
+}
+
+.lib-custom {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--c-special-bg);
+  color: var(--c-special-fg) !important;
+  font-weight: 700;
+}
+
+/* =========================================================
+   슬라이드 만들기: 아래쪽 (자료실 저장 + 예배 순서 버튼)
+   ========================================================= */
+.editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.editor-save {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--sub);
+  min-width: 0;
+}
+
+.editor-save select {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.app .editor-save button {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.editor-save-msg {
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
