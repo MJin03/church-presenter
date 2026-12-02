@@ -227,6 +227,18 @@ function addEntry(entry: LibraryEntry): void {
   saveIndex()
 }
 
+// PowerShell 출력 읽기: UTF-8로 읽어서 깨지면(�) 한국어 윈도우 방식(CP949)으로 다시 읽기
+function decodeOutput(chunks: Buffer[]): string {
+  const buffer = Buffer.concat(chunks)
+  const utf8 = buffer.toString('utf-8')
+  if (!utf8.includes('\uFFFD')) return utf8
+  try {
+    return new TextDecoder('euc-kr').decode(buffer)
+  } catch {
+    return utf8
+  }
+}
+
 const titleOf = (file: string): string => basename(file, extname(file))
 
 type Progress = (done: number, total: number, title: string) => void
@@ -248,8 +260,8 @@ function runPptBatch(jobs: Job[], onLine: (line: string) => void): Promise<void>
 
     createInterface({ input: child.stdout }).on('line', onLine)
 
-    let errorText = ''
-    child.stderr.on('data', (chunk) => (errorText += String(chunk)))
+    const errorChunks: Buffer[] = []
+    child.stderr.on('data', (chunk: Buffer) => errorChunks.push(chunk))
 
     child.on('error', reject)
     child.on('close', (code) => {
@@ -257,6 +269,7 @@ function runPptBatch(jobs: Job[], onLine: (line: string) => void): Promise<void>
       if (code === 0) {
         resolve()
       } else {
+        const errorText = decodeOutput(errorChunks)
         console.error(`[자료실] PowerShell 종료 코드 ${code}\n${errorText}`)
         reject(new Error(errorText.trim() || `PowerShell이 비정상 종료됐어요 (코드 ${code})`))
       }
@@ -341,9 +354,9 @@ function runPdf(input: string, outDir: string): Promise<number> {
     )
 
     let out = ''
-    let err = ''
+    const errorChunks: Buffer[] = []
     child.stdout.on('data', (chunk) => (out += String(chunk)))
-    child.stderr.on('data', (chunk) => (err += String(chunk)))
+    child.stderr.on('data', (chunk: Buffer) => errorChunks.push(chunk))
 
     child.on('error', reject)
     child.on('close', (code) => {
@@ -351,8 +364,9 @@ function runPdf(input: string, outDir: string): Promise<number> {
       if (code === 0 && match) {
         resolve(Number(match[1]))
       } else {
-        console.error(`[자료실] PDF 변환 실패 (코드 ${code})\n${err}`)
-        reject(new Error(err.trim() || 'PDF를 변환하지 못했어요 (암호가 걸린 PDF인지 확인해주세요)'))
+        const errorText = decodeOutput(errorChunks)
+        console.error(`[자료실] PDF 변환 실패 (코드 ${code})\n${errorText}`)
+        reject(new Error(errorText.trim() || 'PDF를 변환하지 못했어요 (암호가 걸린 PDF인지 확인해주세요)'))
       }
     })
   })
