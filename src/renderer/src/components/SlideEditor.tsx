@@ -14,7 +14,7 @@ import { compareTitle } from '../sortTitles'
 import CustomSlideView from './CustomSlideView'
 import SlideCanvas from './SlideCanvas'
 
-// 만든 슬라이드를 넣을 수 있는 분류
+// 만든 슬라이드를 예배 순서에 넣을 때 쓸 수 있는 분류
 export type EditorKind = Extract<LibraryCategory, 'notice' | 'prayer' | 'special' | 'etc'>
 const KINDS: EditorKind[] = ['notice', 'prayer', 'special', 'etc']
 
@@ -70,6 +70,10 @@ function SlideEditor({ initial, onCancel, onDone }: Props): React.JSX.Element {
   const [pageIndex, setPageIndex] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const dragRef = useRef<Drag | null>(null)
+
+  // 자료실에 저장
+  const [saveCategory, setSaveCategory] = useState<LibraryCategory>(initial?.kind ?? 'notice')
+  const [saveMessage, setSaveMessage] = useState('')
 
   // 자료실에서 배경 가져오기: 분류 → PPT → 장
   const [entries, setEntries] = useState<LibraryEntry[]>([])
@@ -143,6 +147,7 @@ function SlideEditor({ initial, onCancel, onDone }: Props): React.JSX.Element {
     dragRef.current = { id, mode, startX: e.clientX, startY: e.clientY, box, rect: stage.getBoundingClientRect() }
   }
 
+  // 움직임은 창 전체에서 듣기 (빨리 움직여 글상자를 벗어나도 끊기지 않게)
   useEffect(() => {
     const onMove = (e: PointerEvent): void => {
       const d = dragRef.current
@@ -181,27 +186,38 @@ function SlideEditor({ initial, onCancel, onDone }: Props): React.JSX.Element {
 
   // ---------- 완료 ----------
 
+  // 장마다 표시용 이름 붙이기: '12월 소식 · 1'
+  const namedPages = (name: string): CustomSlide[] => pages.map((p, i) => ({ ...p, ref: `${name} · ${i + 1}` }))
+
+  // 예배 순서에 넣기
   const finish = (goLive: boolean): void => {
     const name = title.trim() || KIND_LABEL[kind]
-    onDone(
-      name,
-      kind,
-      pages.map((p, i) => ({ ...p, ref: `${name} · ${i + 1}` })),
-      goLive
-    )
+    onDone(name, kind, namedPages(name), goLive)
+  }
+
+  // 자료실에 저장 (같은 분류에 같은 제목이 있으면 새것으로 교체) — 창은 열어둠
+  const saveToLibrary = async (): Promise<void> => {
+    const name = title.trim() || KIND_LABEL[saveCategory]
+    try {
+      await window.api.saveCustomToLibrary(saveCategory, name, namedPages(name))
+      setSaveMessage(`자료실 › ${KIND_LABEL[saveCategory]}에 '${name}'(으)로 저장했어요`)
+      setEntries(await window.api.listLibrary())
+    } catch (e) {
+      setSaveMessage(`저장 실패: ${String(e)}`)
+    }
   }
 
   // ---------- 자료실 배경: 고른 분류의 PPT만, 번호순 → 가나다순 ----------
 
-  const countIn = (c: LibraryCategory): number => entries.filter((e) => e.category === c).length
+  const countIn = (c: LibraryCategory): number => entries.filter((e) => e.category === c && !e.custom).length
   const bgEntries = entries
-    .filter((e) => e.category === bgCategory)
+    .filter((e) => e.category === bgCategory && !e.custom) // 직접 만든 건 이미지가 없어서 제외
     .sort((a, b) => (a.number ?? 9999) - (b.number ?? 9999) || compareTitle(a.title, b.title))
   const bgEntry = bgEntries.find((e) => e.id === bgEntryId)
 
   const changeBgCategory = (c: LibraryCategory | ''): void => {
     setBgCategory(c)
-    setBgEntryId('') // 분류가 바뀌면 고른 PPT 초기화
+    setBgEntryId('')
   }
 
   const swatchColors = ['#000000', '#FFFFFF', ...PALETTE_DARK, ...PALETTE_LIGHT]
@@ -434,14 +450,32 @@ function SlideEditor({ initial, onCancel, onDone }: Props): React.JSX.Element {
           </aside>
         </div>
 
-        <div className="split-actions">
-          <button className="ghost" onClick={onCancel}>
-            취소
-          </button>
-          <button className="ghost" onClick={() => finish(false)}>
-            예배 순서에 추가
-          </button>
-          <button onClick={() => finish(true)}>추가하고 바로 송출 ▶</button>
+        {/* ---- 아래: 자료실 저장 (왼쪽) + 예배 순서 (오른쪽) ---- */}
+        <div className="editor-foot">
+          <div className="editor-save">
+            <span>자료실에 저장</span>
+            <select value={saveCategory} onChange={(e) => setSaveCategory(e.target.value as LibraryCategory)}>
+              {LIBRARY_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c === 'hymn' ? '찬송가 (따로 올린 찬송)' : KIND_LABEL[c]}
+                </option>
+              ))}
+            </select>
+            <button className="ghost" onClick={saveToLibrary}>
+              저장
+            </button>
+            {saveMessage && <span className="editor-save-msg">{saveMessage}</span>}
+          </div>
+
+          <div className="split-actions">
+            <button className="ghost" onClick={onCancel}>
+              취소
+            </button>
+            <button className="ghost" onClick={() => finish(false)}>
+              예배 순서에 추가
+            </button>
+            <button onClick={() => finish(true)}>추가하고 바로 송출 ▶</button>
+          </div>
         </div>
       </div>
     </div>
